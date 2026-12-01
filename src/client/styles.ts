@@ -114,4 +114,13 @@ export const CSS = `
   .mp-bottom { grid-template-columns: 1fr auto; height: auto; }
   .mp-bottom-lyrics { grid-column: 1 / -1; order: 3; height: 24px; }
 }
+/* ---- minimal one-line bottom strip ---- */
+.mp-mini { box-sizing: border-box; display: flex; align-items: center; gap: 10px;
+  height: 32px; padding: 0 16px; cursor: pointer;
+  background: var(--dsw-alias-bg-layer-1); border-top: 1px solid var(--dsw-alias-border-l2);
+  color: var(--dsw-alias-label-primary); font-size: 13px; }
+.mp-mini-line { flex: 1; min-width: 0; text-align: center; overflow: hidden;
+  text-overflow: ellipsis; white-space: nowrap;
+  color: var(--dsw-alias-brand-primary); font-weight: 600; }
+.mp-mini .mp-icon-btn { width: 22px; height: 22px; flex: none; }
 `;

@@ -42,6 +42,10 @@ const BottomIcon = () => (
   <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="2.5" width="12" height="11" rx="1.5" stroke="currentColor" strokeWidth="1.3" fill="none" /><rect x="2" y="10" width="12" height="3.5" rx="1" fill="currentColor" opacity="0.7" /></svg>
 );
 
+const MinimizeIcon = () => (
+  <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><rect x="2.5" y="11" width="11" height="2" rx="1" fill="currentColor" /><path d="M8 3v5M5.5 6L8 8.5 10.5 6" stroke="currentColor" strokeWidth="1.3" fill="none" strokeLinecap="round" strokeLinejoin="round" /></svg>
+);
+
 /* ---------- shared controls ---------- */
 function Controls({ engine, snap, t, compact }: { engine: Engine; snap: Snapshot; t: (k: string) => string; compact?: boolean }) {
   const dur = snap.duration || 0;
@@ -202,6 +206,10 @@ export function PlayerPanel({ engine, ctx }: { engine: Engine; ctx: Ctx }) {
     engine.setMode('bottom');
     ctx?.get?.('layout')?.selectPanel?.(null);
   }
+  function toMini() {
+    engine.setMode('mini');
+    ctx?.get?.('layout')?.selectPanel?.(null);
+  }
 
   return (
     <div className="mp-panel">
@@ -210,6 +218,7 @@ export function PlayerPanel({ engine, ctx }: { engine: Engine; ctx: Ctx }) {
         <h2>{t('panel.title')}</h2>
         <button type="button" className="mp-btn" onClick={toFloating}><FloatIcon />{t('mode.floating')}</button>
         <button type="button" className="mp-btn" onClick={toBottom}><BottomIcon />{t('mode.bottom')}</button>
+        <button type="button" className="mp-btn" onClick={toMini}><MinimizeIcon />{t('mode.mini')}</button>
       </div>
 
       <div className="mp-import-row">
@@ -269,6 +278,7 @@ export function BottomBar({ engine, ctx }: { engine: Engine; ctx: Ctx }) {
   const line = (i: number) => (i >= 0 && i < len ? snap.lines[i].text : '');
   const dur = snap.duration || 0;
   function toFloating() { engine.setMode('floating'); }
+  function toMini() { engine.setMode('mini'); }
   function toSidebar() {
     engine.setMode('sidebar');
     ctx?.get?.('layout')?.selectPanel?.('music-player');
@@ -308,11 +318,44 @@ export function BottomBar({ engine, ctx }: { engine: Engine; ctx: Ctx }) {
           <VolumeIcon />
           <input className="mp-range" type="range" min={0} max={1} step={0.01} value={snap.volume} aria-label={t('volume')} onChange={(e) => engine.setVolume(Number(e.target.value))} />
         </span>
+        <button type="button" className="mp-icon-btn" title={t('mode.mini')} aria-label={t('mode.mini')} onClick={toMini}><MinimizeIcon /></button>
         <button type="button" className="mp-icon-btn" title={t('mode.floating')} aria-label={t('mode.floating')} onClick={toFloating}><FloatIcon /></button>
         <button type="button" className="mp-icon-btn" title={t('mode.sidebar')} aria-label={t('mode.sidebar')} onClick={toSidebar}><PanelIcon /></button>
       </div>
     </div>
   );
+}
+
+/* ---------- minimal one-line bottom strip ---------- */
+export function MiniBar({ engine, ctx }: { engine: Engine; ctx: Ctx }) {
+  const snap = useSnap(engine);
+  const t = useT(ctx);
+  if (snap.mode !== 'mini') return null;
+  const c = snap.lineIndex;
+  const len = snap.lines.length;
+  const track = snap.queue[snap.index];
+  const text = len && c >= 0 && c < len
+    ? snap.lines[c].text
+    : (snap.error ? t(snap.error) : (track ? track.title : '♪'));
+  function toBottom(e: React.MouseEvent) {
+    e.stopPropagation();
+    engine.setMode('bottom');
+  }
+  return (
+    <div className="mp-mini" onClick={() => engine.toggle()} title={`${t('play')} / ${t('pause')}`}>
+      <style>{CSS}</style>
+      <span className="mp-mini-line">{text}</span>
+      <button type="button" className="mp-icon-btn" title={t('mode.bottom')} aria-label={t('mode.bottom')} onClick={toBottom}><BottomIcon /></button>
+    </div>
+  );
+}
+
+/* ---------- bottom slot occupant: full bar or minimal strip ---------- */
+export function BottomDock({ engine, ctx }: { engine: Engine; ctx: Ctx }) {
+  const snap = useSnap(engine);
+  if (snap.mode === 'mini') return <MiniBar engine={engine} ctx={ctx} />;
+  if (snap.mode === 'bottom') return <BottomBar engine={engine} ctx={ctx} />;
+  return null;
 }
 
 /* ---------- sidebar nav icon ---------- */

@@ -187,7 +187,7 @@ export function createEngine(): Engine {
             emit({
               volume,
               floatPos: doc.settings?.floatPos ?? defaultPos(),
-              mode: m === 'sidebar' ? 'sidebar' : m === 'bottom' ? 'bottom' : 'floating',
+              mode: m === 'sidebar' ? 'sidebar' : m === 'bottom' ? 'bottom' : m === 'mini' ? 'mini' : 'floating',
               queue,
               index,
               lines: [],

@@ -1,7 +1,7 @@
 import React from 'react';
 import { createEngine } from './engine';
 import { registerI18n, isZhLocale, DICTS } from './i18n';
-import { FloatingCard, PlayerPanel, NavIcon, BottomBar } from './ui';
+import { FloatingCard, PlayerPanel, NavIcon, BottomDock } from './ui';
 
 const plugin = {
   inject: ['slots'],
@@ -30,10 +30,10 @@ const plugin = {
       ctx.slots.register({ name: 'main', key: 'music-player' },
         () => <PlayerPanel engine={engine} ctx={ctx} />));
 
-    // Mode 3: full-width bottom dock bar (columns shrink to make room).
+    // Mode 3/4: full-width bottom dock (full bar or minimal one-line strip).
     ctx.slots.inject('shell.bottom', () =>
       ctx.slots.register({ name: 'shell.bottom' },
-        () => <BottomBar engine={engine} ctx={ctx} />));
+        () => <BottomDock engine={engine} ctx={ctx} />));
   },
 };
 
