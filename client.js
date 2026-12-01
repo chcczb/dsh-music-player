@@ -179,6 +179,8 @@ var __musicPlayerPlugin = (() => {
     }
     const m = s.match(/(?:id|disstid)=(\d+)/);
     if (m) return m[1];
+    const p = s.match(/\/playlist(?:Detail)?\/(\d+)/i);
+    if (p) return p[1];
     throw new Error("\u65E0\u6CD5\u8BC6\u522B\u6B4C\u5355 ID / Unrecognized playlist id");
   }
   async function fetchQQPlaylist(idOrLink) {

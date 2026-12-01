@@ -100,6 +100,9 @@ export function extractDisstid(input: string): string {
   }
   const m = s.match(/(?:id|disstid)=(\d+)/);
   if (m) return m[1];
+  // Path-style web links: y.qq.com/n/ryqq/playlist/8646948087(.html)
+  const p = s.match(/\/playlist(?:Detail)?\/(\d+)/i);
+  if (p) return p[1];
   throw new Error('无法识别歌单 ID / Unrecognized playlist id');
 }
 
