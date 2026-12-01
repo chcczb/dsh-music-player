@@ -119,8 +119,10 @@ export const CSS = `
   height: 32px; padding: 0 16px; cursor: pointer;
   background: var(--dsw-alias-bg-layer-1); border-top: 1px solid var(--dsw-alias-border-l2);
   color: var(--dsw-alias-label-primary); font-size: 13px; }
-.mp-mini-line { flex: 1; min-width: 0; text-align: center; overflow: hidden;
-  text-overflow: ellipsis; white-space: nowrap;
-  color: var(--dsw-alias-brand-primary); font-weight: 600; }
+.mp-mini-lyrics { flex: 1; min-width: 0; display: grid; grid-template-columns: 1fr 1.2fr 1fr;
+  gap: 16px; align-items: center; }
+.mp-mini-line { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: center;
+  font-size: 12px; color: var(--dsw-alias-label-tertiary); transition: color .15s ease; }
+.mp-mini-cur { color: var(--dsw-alias-brand-primary); font-weight: 600; font-size: 13px; }
 .mp-mini .mp-icon-btn { width: 22px; height: 22px; flex: none; }
 `;

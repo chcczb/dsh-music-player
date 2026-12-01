@@ -334,9 +334,7 @@ export function MiniBar({ engine, ctx }: { engine: Engine; ctx: Ctx }) {
   const c = snap.lineIndex;
   const len = snap.lines.length;
   const track = snap.queue[snap.index];
-  const text = len && c >= 0 && c < len
-    ? snap.lines[c].text
-    : (snap.error ? t(snap.error) : (track ? track.title : '♪'));
+  const line = (i: number) => (i >= 0 && i < len ? snap.lines[i].text : '');
   function toBottom(e: React.MouseEvent) {
     e.stopPropagation();
     engine.setMode('bottom');
@@ -344,7 +342,13 @@ export function MiniBar({ engine, ctx }: { engine: Engine; ctx: Ctx }) {
   return (
     <div className="mp-mini" onClick={() => engine.toggle()} title={`${t('play')} / ${t('pause')}`}>
       <style>{CSS}</style>
-      <span className="mp-mini-line">{text}</span>
+      {len === 0
+        ? <span className="mp-mini-line mp-mini-cur" style={{ flex: 1 }}>{snap.error ? t(snap.error) : (track ? track.title : '♪')}</span>
+        : <div className="mp-mini-lyrics">
+            <div className="mp-mini-line" title={line(c - 1)}>{line(c - 1)}</div>
+            <div className="mp-mini-line mp-mini-cur" title={line(c)}>{line(c)}</div>
+            <div className="mp-mini-line" title={line(c + 1)}>{line(c + 1)}</div>
+          </div>}
       <button type="button" className="mp-icon-btn" title={t('mode.bottom')} aria-label={t('mode.bottom')} onClick={toBottom}><BottomIcon /></button>
     </div>
   );

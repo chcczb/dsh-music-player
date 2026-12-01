@@ -709,9 +709,11 @@ var __musicPlayerPlugin = (() => {
   height: 32px; padding: 0 16px; cursor: pointer;
   background: var(--dsw-alias-bg-layer-1); border-top: 1px solid var(--dsw-alias-border-l2);
   color: var(--dsw-alias-label-primary); font-size: 13px; }
-.mp-mini-line { flex: 1; min-width: 0; text-align: center; overflow: hidden;
-  text-overflow: ellipsis; white-space: nowrap;
-  color: var(--dsw-alias-brand-primary); font-weight: 600; }
+.mp-mini-lyrics { flex: 1; min-width: 0; display: grid; grid-template-columns: 1fr 1.2fr 1fr;
+  gap: 16px; align-items: center; }
+.mp-mini-line { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: center;
+  font-size: 12px; color: var(--dsw-alias-label-tertiary); transition: color .15s ease; }
+.mp-mini-cur { color: var(--dsw-alias-brand-primary); font-weight: 600; font-size: 13px; }
 .mp-mini .mp-icon-btn { width: 22px; height: 22px; flex: none; }
 `;
 
@@ -895,12 +897,12 @@ var __musicPlayerPlugin = (() => {
     const c = snap.lineIndex;
     const len = snap.lines.length;
     const track = snap.queue[snap.index];
-    const text = len && c >= 0 && c < len ? snap.lines[c].text : snap.error ? t(snap.error) : track ? track.title : "\u266A";
+    const line = (i) => i >= 0 && i < len ? snap.lines[i].text : "";
     function toBottom(e) {
       e.stopPropagation();
       engine.setMode("bottom");
     }
-    return /* @__PURE__ */ react_shim_default.createElement("div", { className: "mp-mini", onClick: () => engine.toggle(), title: `${t("play")} / ${t("pause")}` }, /* @__PURE__ */ react_shim_default.createElement("style", null, CSS), /* @__PURE__ */ react_shim_default.createElement("span", { className: "mp-mini-line" }, text), /* @__PURE__ */ react_shim_default.createElement("button", { type: "button", className: "mp-icon-btn", title: t("mode.bottom"), "aria-label": t("mode.bottom"), onClick: toBottom }, /* @__PURE__ */ react_shim_default.createElement(BottomIcon, null)));
+    return /* @__PURE__ */ react_shim_default.createElement("div", { className: "mp-mini", onClick: () => engine.toggle(), title: `${t("play")} / ${t("pause")}` }, /* @__PURE__ */ react_shim_default.createElement("style", null, CSS), len === 0 ? /* @__PURE__ */ react_shim_default.createElement("span", { className: "mp-mini-line mp-mini-cur", style: { flex: 1 } }, snap.error ? t(snap.error) : track ? track.title : "\u266A") : /* @__PURE__ */ react_shim_default.createElement("div", { className: "mp-mini-lyrics" }, /* @__PURE__ */ react_shim_default.createElement("div", { className: "mp-mini-line", title: line(c - 1) }, line(c - 1)), /* @__PURE__ */ react_shim_default.createElement("div", { className: "mp-mini-line mp-mini-cur", title: line(c) }, line(c)), /* @__PURE__ */ react_shim_default.createElement("div", { className: "mp-mini-line", title: line(c + 1) }, line(c + 1))), /* @__PURE__ */ react_shim_default.createElement("button", { type: "button", className: "mp-icon-btn", title: t("mode.bottom"), "aria-label": t("mode.bottom"), onClick: toBottom }, /* @__PURE__ */ react_shim_default.createElement(BottomIcon, null)));
   }
   function BottomDock({ engine, ctx }) {
     const snap = useSnap(engine);
