@@ -1,0 +1,246 @@
+import React, { useRef, useState, useSyncExternalStore } from 'react';
+import type { Engine } from './engine';
+import type { Snapshot } from './types';
+import { CSS } from './styles';
+import { useT } from './i18n';
+import { fmtTime } from './lrc';
+import { importLocalFiles, parseUrlPlaylist, fetchQQPlaylist } from './sources';
+
+type Ctx = any;
+
+function useSnap(engine: Engine): Snapshot {
+  return useSyncExternalStore(engine.subscribe, engine.getSnapshot, engine.getSnapshot);
+}
+
+/* ---------- icons ---------- */
+const PlayIcon = () => (
+  <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.5v11l9-5.5z" fill="currentColor" /></svg>
+);
+const PauseIcon = () => (
+  <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><rect x="3.5" y="2.5" width="3" height="11" rx="1" fill="currentColor" /><rect x="9.5" y="2.5" width="3" height="11" rx="1" fill="currentColor" /></svg>
+);
+const PrevIcon = () => (
+  <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M11.5 2.5v11L4 8z" fill="currentColor" /><rect x="2.5" y="2.5" width="1.6" height="11" fill="currentColor" /></svg>
+);
+const NextIcon = () => (
+  <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 2.5v11L12 8z" fill="currentColor" /><rect x="11.9" y="2.5" width="1.6" height="11" fill="currentColor" /></svg>
+);
+const VolumeIcon = () => (
+  <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 6v4h3l4 3V3L5 6z" fill="currentColor" /><path d="M11 5.5a3.5 3.5 0 0 1 0 5" stroke="currentColor" strokeWidth="1.3" fill="none" strokeLinecap="round" /></svg>
+);
+const MusicIcon = () => (
+  <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 12.5V4l7-1.3v8" stroke="currentColor" strokeWidth="1.4" fill="none" strokeLinecap="round" strokeLinejoin="round" /><circle cx="4.4" cy="12.5" r="1.9" fill="currentColor" /><circle cx="11.4" cy="10.7" r="1.9" fill="currentColor" /></svg>
+);
+const PanelIcon = () => (
+  <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="2.5" width="12" height="11" rx="1.5" stroke="currentColor" strokeWidth="1.3" fill="none" /><rect x="9.5" y="2.5" width="4.5" height="11" fill="currentColor" opacity="0.55" /></svg>
+);
+const FloatIcon = () => (
+  <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="2.5" width="12" height="11" rx="1.5" stroke="currentColor" strokeWidth="1.3" fill="none" /><rect x="7" y="7" width="7" height="6.5" rx="1" fill="currentColor" opacity="0.7" /></svg>
+);
+
+/* ---------- shared controls ---------- */
+function Controls({ engine, snap, t, compact }: { engine: Engine; snap: Snapshot; t: (k: string) => string; compact?: boolean }) {
+  const dur = snap.duration || 0;
+  return (
+    <div className={compact ? 'mp-controls mp-controls-compact' : 'mp-controls'}>
+      <div className="mp-progress">
+        <span className="mp-time">{fmtTime(snap.time)}</span>
+        <input
+          className="mp-range" type="range" min={0} max={dur || 0} step={0.1}
+          value={Math.min(snap.time, dur || 0)} disabled={!dur}
+          aria-label={t('progress')}
+          onChange={(e) => engine.seek(Number(e.target.value))}
+        />
+        <span className="mp-time">{fmtTime(dur)}</span>
+      </div>
+      <div className="mp-transport">
+        <button type="button" className="mp-icon-btn" title={t('prev')} aria-label={t('prev')} onClick={() => engine.prev()}><PrevIcon /></button>
+        <button type="button" className="mp-btn mp-btn-primary" title={snap.playing ? t('pause') : t('play')} aria-label={snap.playing ? t('pause') : t('play')} onClick={() => engine.toggle()}>
+          {snap.playing ? <PauseIcon /> : <PlayIcon />}
+        </button>
+        <button type="button" className="mp-icon-btn" title={t('next')} aria-label={t('next')} onClick={() => engine.next()}><NextIcon /></button>
+        {!compact && (
+          <span className="mp-volume">
+            <VolumeIcon />
+            <input className="mp-range" type="range" min={0} max={1} step={0.01} value={snap.volume} aria-label={t('volume')} onChange={(e) => engine.setVolume(Number(e.target.value))} />
+          </span>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/* ---------- lyrics ---------- */
+function Lyrics({ engine, snap, t }: { engine: Engine; snap: Snapshot; t: (k: string) => string }) {
+  const boxRef = useRef<HTMLDivElement | null>(null);
+  const lastRef = useRef(-1);
+  React.useEffect(() => {
+    if (snap.lineIndex === lastRef.current) return;
+    lastRef.current = snap.lineIndex;
+    const box = boxRef.current;
+    if (!box || snap.lineIndex < 0) return;
+    const el = box.children[snap.lineIndex] as HTMLElement | undefined;
+    if (el) box.scrollTop = el.offsetTop - box.clientHeight / 2 + el.clientHeight / 2;
+  }, [snap.lineIndex]);
+  if (!snap.lines.length) return <div className="mp-lyrics-empty">{t('lyrics.empty')}</div>;
+  return (
+    <div className="mp-lyrics" ref={boxRef}>
+      {snap.lines.map((l, i) => (
+        <p key={i} className={i === snap.lineIndex ? 'mp-line mp-line-active' : 'mp-line'} onClick={() => engine.seek(l.t / 1000)}>{l.text}</p>
+      ))}
+    </div>
+  );
+}
+
+/* ---------- floating card ---------- */
+export function FloatingCard({ engine, ctx }: { engine: Engine; ctx: Ctx }) {
+  const snap = useSnap(engine);
+  const t = useT(ctx);
+  const drag = useRef<{ dx: number; dy: number } | null>(null);
+  if (snap.mode !== 'floating') return null;
+  const track = snap.queue[snap.index];
+  const title = track ? `${track.title}${track.artist ? ' — ' + track.artist : ''}` : t('panel.title');
+  const lyric = snap.lineIndex >= 0 && snap.lines[snap.lineIndex] ? snap.lines[snap.lineIndex].text : '';
+
+  function down(e: React.PointerEvent<HTMLDivElement>) {
+    if ((e.target as HTMLElement).closest('button')) return;
+    drag.current = { dx: e.clientX - snap.floatPos.x, dy: e.clientY - snap.floatPos.y };
+    e.currentTarget.setPointerCapture(e.pointerId);
+  }
+  function move(e: React.PointerEvent<HTMLDivElement>) {
+    if (!drag.current) return;
+    engine.setFloatPos({ x: e.clientX - drag.current.dx, y: e.clientY - drag.current.dy });
+  }
+  function up(e: React.PointerEvent<HTMLDivElement>) {
+    drag.current = null;
+    try { e.currentTarget.releasePointerCapture(e.pointerId); } catch { /* noop */ }
+  }
+  function toSidebar() {
+    engine.setMode('sidebar');
+    ctx?.get?.('layout')?.selectPanel?.('music-player');
+  }
+
+  return (
+    <div className="mp-card" style={{ left: snap.floatPos.x, top: snap.floatPos.y }}>
+      <style>{CSS}</style>
+      <div className="mp-card-head" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
+        <MusicIcon />
+        <span className="mp-card-title" title={title}>{title}</span>
+        <button type="button" className="mp-icon-btn" title={t('mode.sidebar')} aria-label={t('mode.sidebar')} onClick={toSidebar}><PanelIcon /></button>
+      </div>
+      <Controls engine={engine} snap={snap} t={t} compact />
+      <div className="mp-card-lyric" title={lyric}>{lyric || (snap.error ? t(snap.error) : '♪')}</div>
+    </div>
+  );
+}
+
+/* ---------- sidebar panel ---------- */
+export function PlayerPanel({ engine, ctx }: { engine: Engine; ctx: Ctx }) {
+  const snap = useSnap(engine);
+  const t = useT(ctx);
+  const fileRef = useRef<HTMLInputElement | null>(null);
+  const [qqInput, setQqInput] = useState('');
+  const [qqBusy, setQqBusy] = useState(false);
+  const [showUrl, setShowUrl] = useState(false);
+  const [urlText, setUrlText] = useState('');
+  const [lrcText, setLrcText] = useState('');
+  const [msg, setMsg] = useState<string | null>(null);
+
+  async function onFiles(e: React.ChangeEvent<HTMLInputElement>) {
+    const files = Array.from(e.target.files || []);
+    e.target.value = '';
+    if (!files.length) return;
+    const tracks = await importLocalFiles(files, t('local.artist'));
+    if (tracks.length) { engine.addTracks(tracks); setMsg(null); }
+    else setMsg(t('url.empty'));
+  }
+  async function importQQ() {
+    if (!qqInput.trim() || qqBusy) return;
+    setQqBusy(true); setMsg(null);
+    try {
+      const { name, tracks } = await fetchQQPlaylist(qqInput);
+      if (!tracks.length) { setMsg(t('url.empty')); return; }
+      engine.addTracks(tracks);
+      setMsg(`${name || 'QQ'} · ${tracks.length}`);
+      setQqInput('');
+    } catch (err: any) {
+      setMsg(String(err?.message || err));
+    } finally {
+      setQqBusy(false);
+    }
+  }
+  function importUrl() {
+    const tracks = parseUrlPlaylist(urlText);
+    if (!tracks.length) { setMsg(t('url.empty')); return; }
+    engine.addTracks(tracks);
+    setUrlText(''); setShowUrl(false); setMsg(null);
+  }
+  function toFloating() {
+    engine.setMode('floating');
+    ctx?.get?.('layout')?.selectPanel?.(null);
+  }
+
+  return (
+    <div className="mp-panel">
+      <style>{CSS}</style>
+      <div className="mp-panel-head">
+        <h2>{t('panel.title')}</h2>
+        <button type="button" className="mp-btn" onClick={toFloating}><FloatIcon />{t('mode.floating')}</button>
+      </div>
+
+      <div className="mp-import-row">
+        <input ref={fileRef} type="file" accept="audio/*,.lrc,.mp3,.m4a,.flac,.ogg,.wav" multiple style={{ display: 'none' }} onChange={onFiles} />
+        <button type="button" className="mp-btn" onClick={() => fileRef.current?.click()}>{t('import.local')}</button>
+        <button type="button" className="mp-btn" onClick={() => setShowUrl((v) => !v)}>{t('import.url')}</button>
+        <input className="mp-input mp-qq-input" type="text" value={qqInput} placeholder={t('qq.placeholder')} onChange={(e) => setQqInput(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') void importQQ(); }} />
+        <button type="button" className="mp-btn mp-btn-primary" disabled={qqBusy || !qqInput.trim()} onClick={() => void importQQ()}>{qqBusy ? '…' : t('qq.import')}</button>
+        {snap.queue.length > 0 && <button type="button" className="mp-btn" onClick={() => engine.clearQueue()}>{t('queue.clear')}</button>}
+      </div>
+
+      {showUrl && (
+        <div className="mp-url-box">
+          <textarea className="mp-textarea" value={urlText} placeholder={t('url.placeholder')} onChange={(e) => setUrlText(e.target.value)} />
+          <button type="button" className="mp-btn mp-btn-primary" onClick={importUrl}>{t('url.import')}</button>
+        </div>
+      )}
+
+      {msg && <div className="mp-msg">{msg}</div>}
+      {snap.error && <div className="mp-error">{t(snap.error)}</div>}
+
+      <div className="mp-body">
+        <div className="mp-queue">
+          {snap.queue.length === 0 && <div className="mp-empty">{t('queue.empty')}</div>}
+          {snap.queue.map((tr, i) => (
+            <div key={tr.id} className={i === snap.index ? 'mp-track mp-track-active' : 'mp-track'} onClick={() => engine.playAt(i)}>
+              <span className="mp-track-state">{i === snap.index ? (snap.playing ? '▶' : '❚❚') : ''}</span>
+              <span className="mp-track-title" title={tr.title}>{tr.title}</span>
+              {snap.unavailable.includes(tr.id) && <span className="mp-track-unavailable">{t('unavailable')}</span>}
+              <span className="mp-track-artist" title={tr.artist}>{tr.artist}</span>
+            </div>
+          ))}
+        </div>
+        <div className="mp-right">
+          <Controls engine={engine} snap={snap} t={t} />
+          <Lyrics engine={engine} snap={snap} t={t} />
+          <div className="mp-lrc-box">
+            <textarea className="mp-textarea mp-lrc-input" value={lrcText} placeholder={t('lrc.placeholder')} onChange={(e) => setLrcText(e.target.value)} />
+            <button type="button" className="mp-btn" disabled={!lrcText.trim() || snap.index < 0} onClick={() => { engine.applyLrc(lrcText); setLrcText(''); }}>{t('lrc.apply')}</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ---------- sidebar nav icon ---------- */
+export function NavIcon({ engine, ctx }: { engine: Engine; ctx: Ctx }) {
+  function open() {
+    engine.setMode('sidebar');
+    ctx?.get?.('layout')?.selectPanel?.('music-player');
+  }
+  return (
+    <span className="mp-nav-icon" onClick={open} role="presentation">
+      <MusicIcon />
+    </span>
+  );
+}

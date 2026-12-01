@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Music player",
+    "description": "Dual-mode player: a draggable floating card or a sidebar panel. Plays local audio files, direct-URL playlists and best-effort QQ Music playlists, with LRC lyrics highlighted line by line."
+  }
+}
