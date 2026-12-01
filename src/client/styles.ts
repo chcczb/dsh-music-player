@@ -125,4 +125,16 @@ export const CSS = `
   font-size: 12px; color: var(--dsw-alias-label-tertiary); transition: color .15s ease; }
 .mp-mini-cur { color: var(--dsw-alias-brand-primary); font-weight: 600; font-size: 13px; }
 .mp-mini .mp-icon-btn { width: 22px; height: 22px; flex: none; }
+/* ---- queue context menu + drag reorder ---- */
+.mp-menu { position: fixed; z-index: 60; min-width: 136px; padding: 4px;
+  background: var(--dsw-alias-bg-overlay); border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 8px; box-shadow: 0 6px 20px rgba(0,0,0,.18); }
+.mp-menu-item { display: block; width: 100%; text-align: left; padding: 6px 10px; border: none;
+  border-radius: 6px; background: transparent; color: var(--dsw-alias-label-primary);
+  font-size: 12px; font-family: inherit; cursor: pointer; }
+.mp-menu-item:hover { background: var(--dsw-alias-interactive-bg-hover); }
+.mp-menu-item:disabled { opacity: .45; cursor: default; }
+.mp-menu-item-danger { color: var(--dsw-alias-state-error-primary); }
+.mp-track[draggable="true"] { cursor: grab; }
+.mp-track-dragover { box-shadow: inset 0 2px 0 var(--dsw-alias-brand-primary); }
 `;

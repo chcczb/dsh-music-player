@@ -12,6 +12,10 @@ export interface Engine {
   setQueue(tracks: Track[], startIndex?: number): void;
   addTracks(tracks: Track[]): void;
   clearQueue(): void;
+  removeAt(index: number): void;
+  move(from: number, to: number): void;
+  moveUp(index: number): void;
+  moveDown(index: number): void;
   playAt(index: number): void;
   toggle(): void;
   next(): void;
@@ -229,6 +233,40 @@ export function createEngine(): Engine {
       scheduleSave();
     },
     playAt(index) { failStreak = 0; void load(index); },
+    removeAt(index) {
+      const q = snap.queue;
+      if (index < 0 || index >= q.length) return;
+      const wasCurrent = index === snap.index;
+      const nq = q.filter((_, i) => i !== index);
+      if (!nq.length) {
+        audio.pause();
+        audio.removeAttribute('src');
+        audio.load();
+        emit({ queue: [], index: -1, playing: false, lines: [], lineIndex: -1, time: 0, duration: 0 });
+        scheduleSave();
+        return;
+      }
+      if (wasCurrent) {
+        emit({ queue: nq });
+        void load(Math.min(index, nq.length - 1));
+      } else {
+        emit({ queue: nq, index: index < snap.index ? snap.index - 1 : snap.index });
+      }
+      scheduleSave();
+    },
+    move(from, to) {
+      const q = snap.queue;
+      if (from < 0 || from >= q.length || to < 0 || to >= q.length || from === to) return;
+      const curId = current()?.id;
+      const nq = [...q];
+      const [item] = nq.splice(from, 1);
+      nq.splice(to, 0, item);
+      const ni = curId ? nq.findIndex((t) => t.id === curId) : snap.index;
+      emit({ queue: nq, index: ni >= 0 ? ni : snap.index });
+      scheduleSave();
+    },
+    moveUp(index) { this.move(index, index - 1); },
+    moveDown(index) { this.move(index, index + 1); },
     toggle() {
       if (!snap.queue.length) return;
       if (!audio.src) { void load(snap.index >= 0 ? snap.index : 0); return; }

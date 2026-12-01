@@ -168,6 +168,23 @@ export function PlayerPanel({ engine, ctx }: { engine: Engine; ctx: Ctx }) {
   const [urlText, setUrlText] = useState('');
   const [lrcText, setLrcText] = useState('');
   const [msg, setMsg] = useState<string | null>(null);
+  const [menu, setMenu] = useState<{ x: number; y: number; index: number } | null>(null);
+  const [dragIndex, setDragIndex] = useState<number | null>(null);
+  const [dropIndex, setDropIndex] = useState<number | null>(null);
+
+  React.useEffect(() => {
+    if (!menu) return undefined;
+    const close = () => setMenu(null);
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setMenu(null); };
+    document.addEventListener('mousedown', close);
+    document.addEventListener('keydown', onKey);
+    window.addEventListener('resize', close);
+    return () => {
+      document.removeEventListener('mousedown', close);
+      document.removeEventListener('keydown', onKey);
+      window.removeEventListener('resize', close);
+    };
+  }, [menu]);
 
   async function onFiles(e: React.ChangeEvent<HTMLInputElement>) {
     const files = Array.from(e.target.files || []);
@@ -240,11 +257,34 @@ export function PlayerPanel({ engine, ctx }: { engine: Engine; ctx: Ctx }) {
       {msg && <div className="mp-msg">{msg}</div>}
       {snap.error && <div className="mp-error">{t(snap.error)}</div>}
 
+      {menu && (
+        <div
+          className="mp-menu"
+          style={{ left: Math.min(menu.x, (window.innerWidth || 1280) - 150), top: Math.min(menu.y, (window.innerHeight || 720) - 120) }}
+          onMouseDown={(e) => e.stopPropagation()}
+        >
+          <button type="button" className="mp-menu-item" disabled={menu.index <= 0} onClick={() => { engine.moveUp(menu.index); setMenu(null); }}>{t('queue.up')}</button>
+          <button type="button" className="mp-menu-item" disabled={menu.index >= snap.queue.length - 1} onClick={() => { engine.moveDown(menu.index); setMenu(null); }}>{t('queue.down')}</button>
+          <button type="button" className="mp-menu-item mp-menu-item-danger" onClick={() => { engine.removeAt(menu.index); setMenu(null); }}>{t('queue.remove')}</button>
+        </div>
+      )}
+
       <div className="mp-body">
         <div className="mp-queue">
           {snap.queue.length === 0 && <div className="mp-empty">{t('queue.empty')}</div>}
           {snap.queue.map((tr, i) => (
-            <div key={tr.id} className={i === snap.index ? 'mp-track mp-track-active' : 'mp-track'} onClick={() => engine.playAt(i)}>
+            <div
+              key={tr.id}
+              className={(i === snap.index ? 'mp-track mp-track-active' : 'mp-track') + (dropIndex === i && dragIndex !== null && dragIndex !== i ? ' mp-track-dragover' : '')}
+              onClick={() => engine.playAt(i)}
+              onContextMenu={(e) => { e.preventDefault(); setMenu({ x: e.clientX, y: e.clientY, index: i }); }}
+              draggable
+              onDragStart={(e) => { setDragIndex(i); e.dataTransfer.setData('text/plain', String(i)); e.dataTransfer.effectAllowed = 'move'; }}
+              onDragOver={(e) => { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; if (dropIndex !== i) setDropIndex(i); }}
+              onDragLeave={() => { if (dropIndex === i) setDropIndex(null); }}
+              onDrop={(e) => { e.preventDefault(); const from = Number(e.dataTransfer.getData('text/plain')); if (Number.isFinite(from)) engine.move(from, i); setDragIndex(null); setDropIndex(null); }}
+              onDragEnd={() => { setDragIndex(null); setDropIndex(null); }}
+            >
               <span className="mp-track-state">{i === snap.index ? (snap.playing ? '▶' : '❚❚') : ''}</span>
               <span className="mp-track-title" title={tr.title}>{tr.title}</span>
               {snap.unavailable.includes(tr.id) && <span className="mp-track-unavailable">{t('unavailable')}</span>}

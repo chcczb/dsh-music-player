@@ -434,6 +434,44 @@ var __musicPlayerPlugin = (() => {
         failStreak = 0;
         void load(index);
       },
+      removeAt(index) {
+        const q = snap.queue;
+        if (index < 0 || index >= q.length) return;
+        const wasCurrent = index === snap.index;
+        const nq = q.filter((_, i) => i !== index);
+        if (!nq.length) {
+          audio.pause();
+          audio.removeAttribute("src");
+          audio.load();
+          emit({ queue: [], index: -1, playing: false, lines: [], lineIndex: -1, time: 0, duration: 0 });
+          scheduleSave();
+          return;
+        }
+        if (wasCurrent) {
+          emit({ queue: nq });
+          void load(Math.min(index, nq.length - 1));
+        } else {
+          emit({ queue: nq, index: index < snap.index ? snap.index - 1 : snap.index });
+        }
+        scheduleSave();
+      },
+      move(from, to) {
+        const q = snap.queue;
+        if (from < 0 || from >= q.length || to < 0 || to >= q.length || from === to) return;
+        const curId = current()?.id;
+        const nq = [...q];
+        const [item] = nq.splice(from, 1);
+        nq.splice(to, 0, item);
+        const ni = curId ? nq.findIndex((t) => t.id === curId) : snap.index;
+        emit({ queue: nq, index: ni >= 0 ? ni : snap.index });
+        scheduleSave();
+      },
+      moveUp(index) {
+        this.move(index, index - 1);
+      },
+      moveDown(index) {
+        this.move(index, index + 1);
+      },
       toggle() {
         if (!snap.queue.length) return;
         if (!audio.src) {
@@ -506,6 +544,9 @@ var __musicPlayerPlugin = (() => {
       "lrc.apply": "Apply lyrics",
       "queue.empty": "Queue is empty \u2014 import local files or a playlist",
       "queue.clear": "Clear",
+      "queue.remove": "Remove",
+      "queue.up": "Move up",
+      "queue.down": "Move down",
       "unavailable": "unavailable",
       "play": "Play",
       "pause": "Pause",
@@ -539,6 +580,9 @@ var __musicPlayerPlugin = (() => {
       "lrc.apply": "\u5E94\u7528\u6B4C\u8BCD",
       "queue.empty": "\u961F\u5217\u4E3A\u7A7A \u2014 \u5BFC\u5165\u672C\u5730\u6587\u4EF6\u6216\u6B4C\u5355",
       "queue.clear": "\u6E05\u7A7A",
+      "queue.remove": "\u5220\u9664",
+      "queue.up": "\u4E0A\u79FB\u4E00\u4F4D",
+      "queue.down": "\u4E0B\u79FB\u4E00\u4F4D",
       "unavailable": "\u4E0D\u53EF\u64AD",
       "play": "\u64AD\u653E",
       "pause": "\u6682\u505C",
@@ -715,6 +759,18 @@ var __musicPlayerPlugin = (() => {
   font-size: 12px; color: var(--dsw-alias-label-tertiary); transition: color .15s ease; }
 .mp-mini-cur { color: var(--dsw-alias-brand-primary); font-weight: 600; font-size: 13px; }
 .mp-mini .mp-icon-btn { width: 22px; height: 22px; flex: none; }
+/* ---- queue context menu + drag reorder ---- */
+.mp-menu { position: fixed; z-index: 60; min-width: 136px; padding: 4px;
+  background: var(--dsw-alias-bg-overlay); border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 8px; box-shadow: 0 6px 20px rgba(0,0,0,.18); }
+.mp-menu-item { display: block; width: 100%; text-align: left; padding: 6px 10px; border: none;
+  border-radius: 6px; background: transparent; color: var(--dsw-alias-label-primary);
+  font-size: 12px; font-family: inherit; cursor: pointer; }
+.mp-menu-item:hover { background: var(--dsw-alias-interactive-bg-hover); }
+.mp-menu-item:disabled { opacity: .45; cursor: default; }
+.mp-menu-item-danger { color: var(--dsw-alias-state-error-primary); }
+.mp-track[draggable="true"] { cursor: grab; }
+.mp-track-dragover { box-shadow: inset 0 2px 0 var(--dsw-alias-brand-primary); }
 `;
 
   // src/client/ui.tsx
@@ -808,6 +864,24 @@ var __musicPlayerPlugin = (() => {
     const [urlText, setUrlText] = useState("");
     const [lrcText, setLrcText] = useState("");
     const [msg, setMsg] = useState(null);
+    const [menu, setMenu] = useState(null);
+    const [dragIndex, setDragIndex] = useState(null);
+    const [dropIndex, setDropIndex] = useState(null);
+    react_shim_default.useEffect(() => {
+      if (!menu) return void 0;
+      const close = () => setMenu(null);
+      const onKey = (e) => {
+        if (e.key === "Escape") setMenu(null);
+      };
+      document.addEventListener("mousedown", close);
+      document.addEventListener("keydown", onKey);
+      window.addEventListener("resize", close);
+      return () => {
+        document.removeEventListener("mousedown", close);
+        document.removeEventListener("keydown", onKey);
+        window.removeEventListener("resize", close);
+      };
+    }, [menu]);
     async function onFiles(e) {
       const files = Array.from(e.target.files || []);
       e.target.value = "";
@@ -862,7 +936,66 @@ var __musicPlayerPlugin = (() => {
     }
     return /* @__PURE__ */ react_shim_default.createElement("div", { className: "mp-panel" }, /* @__PURE__ */ react_shim_default.createElement("style", null, CSS), /* @__PURE__ */ react_shim_default.createElement("div", { className: "mp-panel-head" }, /* @__PURE__ */ react_shim_default.createElement("h2", null, t("panel.title")), /* @__PURE__ */ react_shim_default.createElement("button", { type: "button", className: "mp-btn", onClick: toFloating }, /* @__PURE__ */ react_shim_default.createElement(FloatIcon, null), t("mode.floating")), /* @__PURE__ */ react_shim_default.createElement("button", { type: "button", className: "mp-btn", onClick: toBottom }, /* @__PURE__ */ react_shim_default.createElement(BottomIcon, null), t("mode.bottom")), /* @__PURE__ */ react_shim_default.createElement("button", { type: "button", className: "mp-btn", onClick: toMini }, /* @__PURE__ */ react_shim_default.createElement(MinimizeIcon, null), t("mode.mini"))), /* @__PURE__ */ react_shim_default.createElement("div", { className: "mp-import-row" }, /* @__PURE__ */ react_shim_default.createElement("input", { ref: fileRef, type: "file", accept: "audio/*,.lrc,.mp3,.m4a,.flac,.ogg,.wav", multiple: true, style: { display: "none" }, onChange: onFiles }), /* @__PURE__ */ react_shim_default.createElement("button", { type: "button", className: "mp-btn", onClick: () => fileRef.current?.click() }, t("import.local")), /* @__PURE__ */ react_shim_default.createElement("button", { type: "button", className: "mp-btn", onClick: () => setShowUrl((v) => !v) }, t("import.url")), /* @__PURE__ */ react_shim_default.createElement("input", { className: "mp-input mp-qq-input", type: "text", value: qqInput, placeholder: t("qq.placeholder"), onChange: (e) => setQqInput(e.target.value), onKeyDown: (e) => {
       if (e.key === "Enter") void importQQ();
-    } }), /* @__PURE__ */ react_shim_default.createElement("button", { type: "button", className: "mp-btn mp-btn-primary", disabled: qqBusy || !qqInput.trim(), onClick: () => void importQQ() }, qqBusy ? "\u2026" : t("qq.import")), snap.queue.length > 0 && /* @__PURE__ */ react_shim_default.createElement("button", { type: "button", className: "mp-btn", onClick: () => engine.clearQueue() }, t("queue.clear"))), showUrl && /* @__PURE__ */ react_shim_default.createElement("div", { className: "mp-url-box" }, /* @__PURE__ */ react_shim_default.createElement("textarea", { className: "mp-textarea", value: urlText, placeholder: t("url.placeholder"), onChange: (e) => setUrlText(e.target.value) }), /* @__PURE__ */ react_shim_default.createElement("button", { type: "button", className: "mp-btn mp-btn-primary", onClick: importUrl }, t("url.import"))), msg && /* @__PURE__ */ react_shim_default.createElement("div", { className: "mp-msg" }, msg), snap.error && /* @__PURE__ */ react_shim_default.createElement("div", { className: "mp-error" }, t(snap.error)), /* @__PURE__ */ react_shim_default.createElement("div", { className: "mp-body" }, /* @__PURE__ */ react_shim_default.createElement("div", { className: "mp-queue" }, snap.queue.length === 0 && /* @__PURE__ */ react_shim_default.createElement("div", { className: "mp-empty" }, t("queue.empty")), snap.queue.map((tr, i) => /* @__PURE__ */ react_shim_default.createElement("div", { key: tr.id, className: i === snap.index ? "mp-track mp-track-active" : "mp-track", onClick: () => engine.playAt(i) }, /* @__PURE__ */ react_shim_default.createElement("span", { className: "mp-track-state" }, i === snap.index ? snap.playing ? "\u25B6" : "\u275A\u275A" : ""), /* @__PURE__ */ react_shim_default.createElement("span", { className: "mp-track-title", title: tr.title }, tr.title), snap.unavailable.includes(tr.id) && /* @__PURE__ */ react_shim_default.createElement("span", { className: "mp-track-unavailable" }, t("unavailable")), /* @__PURE__ */ react_shim_default.createElement("span", { className: "mp-track-artist", title: tr.artist }, tr.artist)))), /* @__PURE__ */ react_shim_default.createElement("div", { className: "mp-right" }, /* @__PURE__ */ react_shim_default.createElement(Controls, { engine, snap, t }), /* @__PURE__ */ react_shim_default.createElement(Lyrics, { engine, snap, t }), /* @__PURE__ */ react_shim_default.createElement("div", { className: "mp-lrc-box" }, /* @__PURE__ */ react_shim_default.createElement("textarea", { className: "mp-textarea mp-lrc-input", value: lrcText, placeholder: t("lrc.placeholder"), onChange: (e) => setLrcText(e.target.value) }), /* @__PURE__ */ react_shim_default.createElement("button", { type: "button", className: "mp-btn", disabled: !lrcText.trim() || snap.index < 0, onClick: () => {
+    } }), /* @__PURE__ */ react_shim_default.createElement("button", { type: "button", className: "mp-btn mp-btn-primary", disabled: qqBusy || !qqInput.trim(), onClick: () => void importQQ() }, qqBusy ? "\u2026" : t("qq.import")), snap.queue.length > 0 && /* @__PURE__ */ react_shim_default.createElement("button", { type: "button", className: "mp-btn", onClick: () => engine.clearQueue() }, t("queue.clear"))), showUrl && /* @__PURE__ */ react_shim_default.createElement("div", { className: "mp-url-box" }, /* @__PURE__ */ react_shim_default.createElement("textarea", { className: "mp-textarea", value: urlText, placeholder: t("url.placeholder"), onChange: (e) => setUrlText(e.target.value) }), /* @__PURE__ */ react_shim_default.createElement("button", { type: "button", className: "mp-btn mp-btn-primary", onClick: importUrl }, t("url.import"))), msg && /* @__PURE__ */ react_shim_default.createElement("div", { className: "mp-msg" }, msg), snap.error && /* @__PURE__ */ react_shim_default.createElement("div", { className: "mp-error" }, t(snap.error)), menu && /* @__PURE__ */ react_shim_default.createElement(
+      "div",
+      {
+        className: "mp-menu",
+        style: { left: Math.min(menu.x, (window.innerWidth || 1280) - 150), top: Math.min(menu.y, (window.innerHeight || 720) - 120) },
+        onMouseDown: (e) => e.stopPropagation()
+      },
+      /* @__PURE__ */ react_shim_default.createElement("button", { type: "button", className: "mp-menu-item", disabled: menu.index <= 0, onClick: () => {
+        engine.moveUp(menu.index);
+        setMenu(null);
+      } }, t("queue.up")),
+      /* @__PURE__ */ react_shim_default.createElement("button", { type: "button", className: "mp-menu-item", disabled: menu.index >= snap.queue.length - 1, onClick: () => {
+        engine.moveDown(menu.index);
+        setMenu(null);
+      } }, t("queue.down")),
+      /* @__PURE__ */ react_shim_default.createElement("button", { type: "button", className: "mp-menu-item mp-menu-item-danger", onClick: () => {
+        engine.removeAt(menu.index);
+        setMenu(null);
+      } }, t("queue.remove"))
+    ), /* @__PURE__ */ react_shim_default.createElement("div", { className: "mp-body" }, /* @__PURE__ */ react_shim_default.createElement("div", { className: "mp-queue" }, snap.queue.length === 0 && /* @__PURE__ */ react_shim_default.createElement("div", { className: "mp-empty" }, t("queue.empty")), snap.queue.map((tr, i) => /* @__PURE__ */ react_shim_default.createElement(
+      "div",
+      {
+        key: tr.id,
+        className: (i === snap.index ? "mp-track mp-track-active" : "mp-track") + (dropIndex === i && dragIndex !== null && dragIndex !== i ? " mp-track-dragover" : ""),
+        onClick: () => engine.playAt(i),
+        onContextMenu: (e) => {
+          e.preventDefault();
+          setMenu({ x: e.clientX, y: e.clientY, index: i });
+        },
+        draggable: true,
+        onDragStart: (e) => {
+          setDragIndex(i);
+          e.dataTransfer.setData("text/plain", String(i));
+          e.dataTransfer.effectAllowed = "move";
+        },
+        onDragOver: (e) => {
+          e.preventDefault();
+          e.dataTransfer.dropEffect = "move";
+          if (dropIndex !== i) setDropIndex(i);
+        },
+        onDragLeave: () => {
+          if (dropIndex === i) setDropIndex(null);
+        },
+        onDrop: (e) => {
+          e.preventDefault();
+          const from = Number(e.dataTransfer.getData("text/plain"));
+          if (Number.isFinite(from)) engine.move(from, i);
+          setDragIndex(null);
+          setDropIndex(null);
+        },
+        onDragEnd: () => {
+          setDragIndex(null);
+          setDropIndex(null);
+        }
+      },
+      /* @__PURE__ */ react_shim_default.createElement("span", { className: "mp-track-state" }, i === snap.index ? snap.playing ? "\u25B6" : "\u275A\u275A" : ""),
+      /* @__PURE__ */ react_shim_default.createElement("span", { className: "mp-track-title", title: tr.title }, tr.title),
+      snap.unavailable.includes(tr.id) && /* @__PURE__ */ react_shim_default.createElement("span", { className: "mp-track-unavailable" }, t("unavailable")),
+      /* @__PURE__ */ react_shim_default.createElement("span", { className: "mp-track-artist", title: tr.artist }, tr.artist)
+    ))), /* @__PURE__ */ react_shim_default.createElement("div", { className: "mp-right" }, /* @__PURE__ */ react_shim_default.createElement(Controls, { engine, snap, t }), /* @__PURE__ */ react_shim_default.createElement(Lyrics, { engine, snap, t }), /* @__PURE__ */ react_shim_default.createElement("div", { className: "mp-lrc-box" }, /* @__PURE__ */ react_shim_default.createElement("textarea", { className: "mp-textarea mp-lrc-input", value: lrcText, placeholder: t("lrc.placeholder"), onChange: (e) => setLrcText(e.target.value) }), /* @__PURE__ */ react_shim_default.createElement("button", { type: "button", className: "mp-btn", disabled: !lrcText.trim() || snap.index < 0, onClick: () => {
       engine.applyLrc(lrcText);
       setLrcText("");
     } }, t("lrc.apply"))))));
