@@ -183,10 +183,11 @@ export function createEngine(): Engine {
             audio.volume = volume;
             const queue = Array.isArray(doc.queue) ? doc.queue : [];
             const index = queue.length ? clamp(Number(doc.index ?? 0), 0, queue.length - 1) : -1;
+            const m = doc.settings?.mode;
             emit({
               volume,
               floatPos: doc.settings?.floatPos ?? defaultPos(),
-              mode: doc.settings?.mode === 'sidebar' ? 'sidebar' : 'floating',
+              mode: m === 'sidebar' ? 'sidebar' : m === 'bottom' ? 'bottom' : 'floating',
               queue,
               index,
               lines: [],

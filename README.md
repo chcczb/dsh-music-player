@@ -6,7 +6,7 @@ A dual-mode music player plugin for the DeepSeek Harness web GUI, written in Typ
 
 ## 功能 Features
 
-- **两种模式**：可拖动**悬浮窗**（`shell.overlay`）与**侧边栏面板**（左侧 🎵 图标 → `main` 面板），一键互切；切换/离开页面时播放不中断（引擎为插件运行时单例）。
+- **三种模式**：可拖动**悬浮窗**（`shell.overlay`）、**侧边栏面板**（左侧 🎵 图标 → `main` 面板）、**底部 dock 栏**（`shell.bottom` 全宽，左侧歌名/进度/上下曲/暂停，中右三句歌词横向左中右显示、中间为当前句高亮），一键互切；切换/离开页面时播放不中断（引擎为插件运行时单例）。
 - **基础控制**：播放/暂停、上一曲/下一曲、进度拖动、音量、自动连播、首尾循环。
 - **三种音源**：
   - 本地音频文件（mp3/m4a/flac/ogg/wav…），自动配对同名 `.lrc`；

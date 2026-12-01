@@ -86,4 +86,32 @@ export const CSS = `
 @media (max-width: 900px) {
   .mp-body { grid-template-columns: 1fr; grid-template-rows: minmax(120px, 30%) 1fr; }
 }
+/* ---- bottom dock bar ---- */
+.mp-bottom { box-sizing: border-box; display: grid; align-items: center;
+  grid-template-columns: minmax(300px, 420px) 1fr auto; gap: 20px;
+  height: 88px; padding: 8px 20px;
+  background: var(--dsw-alias-bg-layer-1); border-top: 1px solid var(--dsw-alias-border-l2);
+  color: var(--dsw-alias-label-primary); font-size: 13px; }
+.mp-bottom-left { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.mp-bottom-meta { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.mp-bottom-title { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mp-bottom-artist { flex: none; max-width: 45%; color: var(--dsw-alias-label-tertiary);
+  font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mp-bottom-row { display: flex; align-items: center; gap: 10px; }
+.mp-bottom-row .mp-icon-btn { width: 26px; height: 26px; }
+.mp-bottom-row .mp-btn-primary { width: 30px; height: 30px; border-radius: 50%; justify-content: center; padding: 0; flex: none; }
+.mp-bottom-progress { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; }
+.mp-bottom-lyrics { display: grid; grid-template-columns: 1fr 1.2fr 1fr; gap: 16px;
+  align-items: center; min-width: 0; height: 100%; }
+.mp-bottom-line { overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  text-align: center; color: var(--dsw-alias-label-tertiary); font-size: 13px;
+  transition: color .15s ease; }
+.mp-bottom-cur { color: var(--dsw-alias-brand-primary); font-weight: 600; font-size: 15px; }
+.mp-bottom-side { display: flex; align-items: center; gap: 6px; }
+.mp-bottom-vol { display: flex; align-items: center; gap: 6px; color: var(--dsw-alias-label-secondary); }
+.mp-bottom-vol .mp-range { width: 80px; }
+@media (max-width: 760px) {
+  .mp-bottom { grid-template-columns: 1fr auto; height: auto; }
+  .mp-bottom-lyrics { grid-column: 1 / -1; order: 3; height: 24px; }
+}
 `;

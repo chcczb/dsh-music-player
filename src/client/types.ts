@@ -22,7 +22,7 @@ export interface Track {
   lrc?: string;
 }
 
-export type PlayerMode = 'floating' | 'sidebar';
+export type PlayerMode = 'floating' | 'sidebar' | 'bottom';
 
 export interface FloatPos {
   x: number;

@@ -38,6 +38,10 @@ const FloatIcon = () => (
   <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="2.5" width="12" height="11" rx="1.5" stroke="currentColor" strokeWidth="1.3" fill="none" /><rect x="7" y="7" width="7" height="6.5" rx="1" fill="currentColor" opacity="0.7" /></svg>
 );
 
+const BottomIcon = () => (
+  <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="2.5" width="12" height="11" rx="1.5" stroke="currentColor" strokeWidth="1.3" fill="none" /><rect x="2" y="10" width="12" height="3.5" rx="1" fill="currentColor" opacity="0.7" /></svg>
+);
+
 /* ---------- shared controls ---------- */
 function Controls({ engine, snap, t, compact }: { engine: Engine; snap: Snapshot; t: (k: string) => string; compact?: boolean }) {
   const dur = snap.duration || 0;
@@ -121,6 +125,10 @@ export function FloatingCard({ engine, ctx }: { engine: Engine; ctx: Ctx }) {
     engine.setMode('sidebar');
     ctx?.get?.('layout')?.selectPanel?.('music-player');
   }
+  function toBottom() {
+    engine.setMode('bottom');
+    ctx?.get?.('layout')?.selectPanel?.(null);
+  }
 
   return (
     <div className="mp-card" style={{ left: snap.floatPos.x, top: snap.floatPos.y }}>
@@ -129,6 +137,7 @@ export function FloatingCard({ engine, ctx }: { engine: Engine; ctx: Ctx }) {
         <MusicIcon />
         <span className="mp-card-title" title={title}>{title}</span>
         <button type="button" className="mp-icon-btn" title={t('mode.sidebar')} aria-label={t('mode.sidebar')} onClick={toSidebar}><PanelIcon /></button>
+        <button type="button" className="mp-icon-btn" title={t('mode.bottom')} aria-label={t('mode.bottom')} onClick={toBottom}><BottomIcon /></button>
       </div>
       <Controls engine={engine} snap={snap} t={t} compact />
       <div className="mp-card-lyrics">
@@ -189,6 +198,10 @@ export function PlayerPanel({ engine, ctx }: { engine: Engine; ctx: Ctx }) {
     engine.setMode('floating');
     ctx?.get?.('layout')?.selectPanel?.(null);
   }
+  function toBottom() {
+    engine.setMode('bottom');
+    ctx?.get?.('layout')?.selectPanel?.(null);
+  }
 
   return (
     <div className="mp-panel">
@@ -196,6 +209,7 @@ export function PlayerPanel({ engine, ctx }: { engine: Engine; ctx: Ctx }) {
       <div className="mp-panel-head">
         <h2>{t('panel.title')}</h2>
         <button type="button" className="mp-btn" onClick={toFloating}><FloatIcon />{t('mode.floating')}</button>
+        <button type="button" className="mp-btn" onClick={toBottom}><BottomIcon />{t('mode.bottom')}</button>
       </div>
 
       <div className="mp-import-row">
@@ -237,6 +251,65 @@ export function PlayerPanel({ engine, ctx }: { engine: Engine; ctx: Ctx }) {
             <button type="button" className="mp-btn" disabled={!lrcText.trim() || snap.index < 0} onClick={() => { engine.applyLrc(lrcText); setLrcText(''); }}>{t('lrc.apply')}</button>
           </div>
         </div>
+      </div>
+    </div>
+  );
+}
+
+/* ---------- bottom dock bar ---------- */
+export function BottomBar({ engine, ctx }: { engine: Engine; ctx: Ctx }) {
+  const snap = useSnap(engine);
+  const t = useT(ctx);
+  if (snap.mode !== 'bottom') return null;
+  const track = snap.queue[snap.index];
+  const title = track ? track.title : t('panel.title');
+  const artist = track ? track.artist : '';
+  const c = snap.lineIndex;
+  const len = snap.lines.length;
+  const line = (i: number) => (i >= 0 && i < len ? snap.lines[i].text : '');
+  const dur = snap.duration || 0;
+  function toFloating() { engine.setMode('floating'); }
+  function toSidebar() {
+    engine.setMode('sidebar');
+    ctx?.get?.('layout')?.selectPanel?.('music-player');
+  }
+  return (
+    <div className="mp-bottom">
+      <style>{CSS}</style>
+      <div className="mp-bottom-left">
+        <div className="mp-bottom-meta">
+          <span className="mp-bottom-title" title={title}>{title}</span>
+          {artist && <span className="mp-bottom-artist" title={artist}>{artist}</span>}
+        </div>
+        <div className="mp-bottom-row">
+          <button type="button" className="mp-icon-btn" title={t('prev')} aria-label={t('prev')} onClick={() => engine.prev()}><PrevIcon /></button>
+          <button type="button" className="mp-btn mp-btn-primary" title={snap.playing ? t('pause') : t('play')} aria-label={snap.playing ? t('pause') : t('play')} onClick={() => engine.toggle()}>
+            {snap.playing ? <PauseIcon /> : <PlayIcon />}
+          </button>
+          <button type="button" className="mp-icon-btn" title={t('next')} aria-label={t('next')} onClick={() => engine.next()}><NextIcon /></button>
+          <div className="mp-bottom-progress">
+            <span className="mp-time">{fmtTime(snap.time)}</span>
+            <input className="mp-range" type="range" min={0} max={dur || 0} step={0.1} value={Math.min(snap.time, dur || 0)} disabled={!dur} aria-label={t('progress')} onChange={(e) => engine.seek(Number(e.target.value))} />
+            <span className="mp-time">{fmtTime(dur)}</span>
+          </div>
+        </div>
+      </div>
+      <div className="mp-bottom-lyrics">
+        {len === 0
+          ? <div className="mp-bottom-line mp-bottom-cur" style={{ gridColumn: '1 / -1' }}>{snap.error ? t(snap.error) : '♪'}</div>
+          : <>
+              <div className="mp-bottom-line" title={line(c - 1)}>{line(c - 1)}</div>
+              <div className="mp-bottom-line mp-bottom-cur" title={line(c)}>{line(c)}</div>
+              <div className="mp-bottom-line" title={line(c + 1)}>{line(c + 1)}</div>
+            </>}
+      </div>
+      <div className="mp-bottom-side">
+        <span className="mp-bottom-vol">
+          <VolumeIcon />
+          <input className="mp-range" type="range" min={0} max={1} step={0.01} value={snap.volume} aria-label={t('volume')} onChange={(e) => engine.setVolume(Number(e.target.value))} />
+        </span>
+        <button type="button" className="mp-icon-btn" title={t('mode.floating')} aria-label={t('mode.floating')} onClick={toFloating}><FloatIcon /></button>
+        <button type="button" className="mp-icon-btn" title={t('mode.sidebar')} aria-label={t('mode.sidebar')} onClick={toSidebar}><PanelIcon /></button>
       </div>
     </div>
   );
