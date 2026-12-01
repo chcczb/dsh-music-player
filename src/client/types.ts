@@ -24,6 +24,8 @@ export interface Track {
 
 export type PlayerMode = 'floating' | 'sidebar' | 'bottom' | 'mini';
 
+export type PlayMode = 'order' | 'single' | 'loop' | 'shuffle';
+
 export interface FloatPos {
   x: number;
   y: number;
@@ -38,6 +40,7 @@ export interface Snapshot {
   duration: number;
   volume: number;
   mode: PlayerMode;
+  playMode: PlayMode;
   lines: LrcLine[];
   lineIndex: number;
   floatPos: FloatPos;
@@ -49,7 +52,7 @@ export interface Snapshot {
 
 export interface StoreDoc {
   version: 1;
-  settings: { volume: number; floatPos: FloatPos; mode: PlayerMode };
+  settings: { volume: number; floatPos: FloatPos; mode: PlayerMode; playMode: PlayMode };
   /** Serializable tracks only; local objectURL tracks are session-scoped. */
   queue: Track[];
   index: number;

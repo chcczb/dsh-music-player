@@ -38,6 +38,10 @@ export const DICTS: Record<'en' | 'zh', Record<string, string>> = {
     'error.qqSkip': 'VIP or unavailable — skipped',
     'error.noUrl': 'No playback URL',
     'local.artist': 'Local file',
+    'playmode.order': 'Sequential',
+    'playmode.single': 'Repeat one',
+    'playmode.loop': 'Repeat all',
+    'playmode.shuffle': 'Shuffle',
   },
   zh: {
     'nav.music': '音乐',
@@ -74,6 +78,10 @@ export const DICTS: Record<'en' | 'zh', Record<string, string>> = {
     'error.qqSkip': 'VIP 或暂不可播，已跳过',
     'error.noUrl': '无播放地址',
     'local.artist': '本地文件',
+    'playmode.order': '顺序播放',
+    'playmode.single': '单曲循环',
+    'playmode.loop': '歌单循环',
+    'playmode.shuffle': '歌单随机',
   },
 };
 

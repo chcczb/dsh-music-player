@@ -1,4 +1,4 @@
-import type { Snapshot, Track, PlayerMode, FloatPos, StoreDoc, LrcLine } from './types';
+import type { Snapshot, Track, PlayerMode, PlayMode, FloatPos, StoreDoc, LrcLine } from './types';
 import { parseLrc, activeIndex } from './lrc';
 import { resolveQQUrl, fetchQQLyric } from './sources';
 
@@ -23,6 +23,8 @@ export interface Engine {
   seek(sec: number): void;
   setVolume(v: number): void;
   setMode(mode: PlayerMode): void;
+  setPlayMode(mode: PlayMode): void;
+  cyclePlayMode(): void;
   setFloatPos(pos: FloatPos): void;
   applyLrc(text: string): void;
 }
@@ -42,7 +44,7 @@ export function createEngine(): Engine {
 
   let snap: Snapshot = {
     queue: [], index: -1, playing: false, loading: false,
-    time: 0, duration: 0, volume: 0.8, mode: 'floating',
+    time: 0, duration: 0, volume: 0.8, mode: 'floating', playMode: 'loop',
     lines: [], lineIndex: -1, floatPos: defaultPos(),
     unavailable: [], error: null,
   };
@@ -83,7 +85,7 @@ export function createEngine(): Engine {
     const persistedIndex = cur ? persistable.findIndex((t) => t.id === cur.id) : -1;
     const doc: StoreDoc = {
       version: 1,
-      settings: { volume: snap.volume, floatPos: snap.floatPos, mode: snap.mode },
+      settings: { volume: snap.volume, floatPos: snap.floatPos, mode: snap.mode, playMode: snap.playMode },
       queue: persistable.map((t) => ({ ...t, url: t.source === 'qq' ? undefined : t.url })),
       index: persistedIndex >= 0 ? persistedIndex : 0,
     };
@@ -150,6 +152,26 @@ export function createEngine(): Engine {
     }
   }
 
+  function pickShuffle(): number {
+    const n = snap.queue.length;
+    if (n <= 1) return 0;
+    let r = snap.index;
+    while (r === snap.index) r = Math.floor(Math.random() * n);
+    return r;
+  }
+
+  /** Auto-advance target on track end; null means stop (sequential reached end). */
+  function autoNextIndex(): number | null {
+    const n = snap.queue.length;
+    if (!n) return null;
+    switch (snap.playMode) {
+      case 'single': return snap.index;
+      case 'order': return snap.index + 1 < n ? snap.index + 1 : null;
+      case 'shuffle': return pickShuffle();
+      default: return (snap.index + 1) % n;
+    }
+  }
+
   audio.addEventListener('playing', () => {
     failStreak = 0;
     emit({ playing: true, error: null });
@@ -162,7 +184,11 @@ export function createEngine(): Engine {
     const ms = audio.currentTime * 1000;
     emit({ time: audio.currentTime, lineIndex: activeIndex(snap.lines, ms) });
   });
-  audio.addEventListener('ended', () => { void load(snap.index + 1); });
+  audio.addEventListener('ended', () => {
+    const ni = autoNextIndex();
+    if (ni === null) { emit({ playing: false }); return; }
+    void load(ni);
+  });
   audio.addEventListener('error', () => {
     const track = current();
     if (track && track.source !== 'local') markUnavailable(track.id);
@@ -188,10 +214,12 @@ export function createEngine(): Engine {
             const queue = Array.isArray(doc.queue) ? doc.queue : [];
             const index = queue.length ? clamp(Number(doc.index ?? 0), 0, queue.length - 1) : -1;
             const m = doc.settings?.mode;
+            const pm = doc.settings?.playMode;
             emit({
               volume,
               floatPos: doc.settings?.floatPos ?? defaultPos(),
               mode: m === 'sidebar' ? 'sidebar' : m === 'bottom' ? 'bottom' : m === 'mini' ? 'mini' : 'floating',
+              playMode: pm === 'order' || pm === 'single' || pm === 'shuffle' ? pm : 'loop',
               queue,
               index,
               lines: [],
@@ -276,8 +304,18 @@ export function createEngine(): Engine {
         audio.pause();
       }
     },
-    next() { failStreak = 0; void load(snap.index + 1); },
-    prev() { failStreak = 0; void load(snap.index - 1); },
+    next() {
+      failStreak = 0;
+      const n = snap.queue.length;
+      if (!n) return;
+      void load(snap.playMode === 'shuffle' ? pickShuffle() : (snap.index + 1) % n);
+    },
+    prev() {
+      failStreak = 0;
+      const n = snap.queue.length;
+      if (!n) return;
+      void load(snap.playMode === 'shuffle' ? pickShuffle() : (snap.index - 1 + n) % n);
+    },
     seek(sec) {
       if (!Number.isFinite(sec)) return;
       audio.currentTime = clamp(sec, 0, audio.duration || sec);
@@ -290,6 +328,13 @@ export function createEngine(): Engine {
       scheduleSave();
     },
     setMode(mode) { emit({ mode }); scheduleSave(); },
+    setPlayMode(playMode) { emit({ playMode }); scheduleSave(); },
+    cyclePlayMode() {
+      const order: PlayMode[] = ['order', 'single', 'loop', 'shuffle'];
+      const i = order.indexOf(snap.playMode);
+      emit({ playMode: order[(i + 1) % order.length] });
+      scheduleSave();
+    },
     setFloatPos(pos) {
       emit({ floatPos: { x: clamp(pos.x, 8, (window.innerWidth || 1280) - 60), y: clamp(pos.y, 8, (window.innerHeight || 720) - 40) } });
       scheduleSave();

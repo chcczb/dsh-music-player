@@ -241,6 +241,7 @@ var __musicPlayerPlugin = (() => {
       duration: 0,
       volume: 0.8,
       mode: "floating",
+      playMode: "loop",
       lines: [],
       lineIndex: -1,
       floatPos: defaultPos(),
@@ -280,7 +281,7 @@ var __musicPlayerPlugin = (() => {
       const persistedIndex = cur ? persistable.findIndex((t) => t.id === cur.id) : -1;
       const doc = {
         version: 1,
-        settings: { volume: snap.volume, floatPos: snap.floatPos, mode: snap.mode },
+        settings: { volume: snap.volume, floatPos: snap.floatPos, mode: snap.mode, playMode: snap.playMode },
         queue: persistable.map((t) => ({ ...t, url: t.source === "qq" ? void 0 : t.url })),
         index: persistedIndex >= 0 ? persistedIndex : 0
       };
@@ -342,6 +343,27 @@ var __musicPlayerPlugin = (() => {
         }
       }
     }
+    function pickShuffle() {
+      const n = snap.queue.length;
+      if (n <= 1) return 0;
+      let r = snap.index;
+      while (r === snap.index) r = Math.floor(Math.random() * n);
+      return r;
+    }
+    function autoNextIndex() {
+      const n = snap.queue.length;
+      if (!n) return null;
+      switch (snap.playMode) {
+        case "single":
+          return snap.index;
+        case "order":
+          return snap.index + 1 < n ? snap.index + 1 : null;
+        case "shuffle":
+          return pickShuffle();
+        default:
+          return (snap.index + 1) % n;
+      }
+    }
     audio.addEventListener("playing", () => {
       failStreak = 0;
       emit({ playing: true, error: null });
@@ -355,7 +377,12 @@ var __musicPlayerPlugin = (() => {
       emit({ time: audio.currentTime, lineIndex: activeIndex(snap.lines, ms) });
     });
     audio.addEventListener("ended", () => {
-      void load(snap.index + 1);
+      const ni = autoNextIndex();
+      if (ni === null) {
+        emit({ playing: false });
+        return;
+      }
+      void load(ni);
     });
     audio.addEventListener("error", () => {
       const track = current();
@@ -383,10 +410,12 @@ var __musicPlayerPlugin = (() => {
               const queue = Array.isArray(doc.queue) ? doc.queue : [];
               const index = queue.length ? clamp(Number(doc.index ?? 0), 0, queue.length - 1) : -1;
               const m = doc.settings?.mode;
+              const pm = doc.settings?.playMode;
               emit({
                 volume,
                 floatPos: doc.settings?.floatPos ?? defaultPos(),
                 mode: m === "sidebar" ? "sidebar" : m === "bottom" ? "bottom" : m === "mini" ? "mini" : "floating",
+                playMode: pm === "order" || pm === "single" || pm === "shuffle" ? pm : "loop",
                 queue,
                 index,
                 lines: []
@@ -486,11 +515,15 @@ var __musicPlayerPlugin = (() => {
       },
       next() {
         failStreak = 0;
-        void load(snap.index + 1);
+        const n = snap.queue.length;
+        if (!n) return;
+        void load(snap.playMode === "shuffle" ? pickShuffle() : (snap.index + 1) % n);
       },
       prev() {
         failStreak = 0;
-        void load(snap.index - 1);
+        const n = snap.queue.length;
+        if (!n) return;
+        void load(snap.playMode === "shuffle" ? pickShuffle() : (snap.index - 1 + n) % n);
       },
       seek(sec) {
         if (!Number.isFinite(sec)) return;
@@ -505,6 +538,16 @@ var __musicPlayerPlugin = (() => {
       },
       setMode(mode) {
         emit({ mode });
+        scheduleSave();
+      },
+      setPlayMode(playMode) {
+        emit({ playMode });
+        scheduleSave();
+      },
+      cyclePlayMode() {
+        const order = ["order", "single", "loop", "shuffle"];
+        const i = order.indexOf(snap.playMode);
+        emit({ playMode: order[(i + 1) % order.length] });
         scheduleSave();
       },
       setFloatPos(pos) {
@@ -559,7 +602,11 @@ var __musicPlayerPlugin = (() => {
       "error.network": "Playback/network error",
       "error.qqSkip": "VIP or unavailable \u2014 skipped",
       "error.noUrl": "No playback URL",
-      "local.artist": "Local file"
+      "local.artist": "Local file",
+      "playmode.order": "Sequential",
+      "playmode.single": "Repeat one",
+      "playmode.loop": "Repeat all",
+      "playmode.shuffle": "Shuffle"
     },
     zh: {
       "nav.music": "\u97F3\u4E50",
@@ -595,7 +642,11 @@ var __musicPlayerPlugin = (() => {
       "error.network": "\u64AD\u653E/\u7F51\u7EDC\u9519\u8BEF",
       "error.qqSkip": "VIP \u6216\u6682\u4E0D\u53EF\u64AD\uFF0C\u5DF2\u8DF3\u8FC7",
       "error.noUrl": "\u65E0\u64AD\u653E\u5730\u5740",
-      "local.artist": "\u672C\u5730\u6587\u4EF6"
+      "local.artist": "\u672C\u5730\u6587\u4EF6",
+      "playmode.order": "\u987A\u5E8F\u64AD\u653E",
+      "playmode.single": "\u5355\u66F2\u5FAA\u73AF",
+      "playmode.loop": "\u6B4C\u5355\u5FAA\u73AF",
+      "playmode.shuffle": "\u6B4C\u5355\u968F\u673A"
     }
   };
   function isZhLocale(ctx) {
@@ -787,6 +838,16 @@ var __musicPlayerPlugin = (() => {
   var FloatIcon = () => /* @__PURE__ */ react_shim_default.createElement("svg", { width: "14", height: "14", viewBox: "0 0 16 16", "aria-hidden": "true" }, /* @__PURE__ */ react_shim_default.createElement("rect", { x: "2", y: "2.5", width: "12", height: "11", rx: "1.5", stroke: "currentColor", strokeWidth: "1.3", fill: "none" }), /* @__PURE__ */ react_shim_default.createElement("rect", { x: "7", y: "7", width: "7", height: "6.5", rx: "1", fill: "currentColor", opacity: "0.7" }));
   var BottomIcon = () => /* @__PURE__ */ react_shim_default.createElement("svg", { width: "14", height: "14", viewBox: "0 0 16 16", "aria-hidden": "true" }, /* @__PURE__ */ react_shim_default.createElement("rect", { x: "2", y: "2.5", width: "12", height: "11", rx: "1.5", stroke: "currentColor", strokeWidth: "1.3", fill: "none" }), /* @__PURE__ */ react_shim_default.createElement("rect", { x: "2", y: "10", width: "12", height: "3.5", rx: "1", fill: "currentColor", opacity: "0.7" }));
   var MinimizeIcon = () => /* @__PURE__ */ react_shim_default.createElement("svg", { width: "14", height: "14", viewBox: "0 0 16 16", "aria-hidden": "true" }, /* @__PURE__ */ react_shim_default.createElement("rect", { x: "2.5", y: "11", width: "11", height: "2", rx: "1", fill: "currentColor" }), /* @__PURE__ */ react_shim_default.createElement("path", { d: "M8 3v5M5.5 6L8 8.5 10.5 6", stroke: "currentColor", strokeWidth: "1.3", fill: "none", strokeLinecap: "round", strokeLinejoin: "round" }));
+  var OrderIcon = () => /* @__PURE__ */ react_shim_default.createElement("svg", { width: "14", height: "14", viewBox: "0 0 16 16", "aria-hidden": "true" }, /* @__PURE__ */ react_shim_default.createElement("path", { d: "M2.5 4h11M2.5 8h11M2.5 12h7", stroke: "currentColor", strokeWidth: "1.4", strokeLinecap: "round", fill: "none" }), /* @__PURE__ */ react_shim_default.createElement("path", { d: "M11 10.2l2.2 1.8-2.2 1.8", stroke: "currentColor", strokeWidth: "1.4", fill: "none", strokeLinecap: "round", strokeLinejoin: "round" }));
+  var SingleIcon = () => /* @__PURE__ */ react_shim_default.createElement("svg", { width: "14", height: "14", viewBox: "0 0 16 16", "aria-hidden": "true" }, /* @__PURE__ */ react_shim_default.createElement("path", { d: "M12.5 8a4.5 4.5 0 1 1-1.5-3.35", stroke: "currentColor", strokeWidth: "1.4", fill: "none", strokeLinecap: "round" }), /* @__PURE__ */ react_shim_default.createElement("path", { d: "M12.7 2.4v2.4h-2.4", stroke: "currentColor", strokeWidth: "1.4", fill: "none", strokeLinecap: "round", strokeLinejoin: "round" }), /* @__PURE__ */ react_shim_default.createElement("text", { x: "8", y: "10.6", fontSize: "6.5", textAnchor: "middle", fill: "currentColor" }, "1"));
+  var LoopIcon = () => /* @__PURE__ */ react_shim_default.createElement("svg", { width: "14", height: "14", viewBox: "0 0 16 16", "aria-hidden": "true" }, /* @__PURE__ */ react_shim_default.createElement("path", { d: "M12.5 8a4.5 4.5 0 1 1-1.5-3.35", stroke: "currentColor", strokeWidth: "1.4", fill: "none", strokeLinecap: "round" }), /* @__PURE__ */ react_shim_default.createElement("path", { d: "M12.7 2.4v2.4h-2.4", stroke: "currentColor", strokeWidth: "1.4", fill: "none", strokeLinecap: "round", strokeLinejoin: "round" }));
+  var ShuffleIcon = () => /* @__PURE__ */ react_shim_default.createElement("svg", { width: "14", height: "14", viewBox: "0 0 16 16", "aria-hidden": "true" }, /* @__PURE__ */ react_shim_default.createElement("path", { d: "M2.5 4.5h2.6l6 7h2.4M2.5 11.5h2.6l1.7-2M9.2 6.5l1.7-2h2.4", stroke: "currentColor", strokeWidth: "1.4", fill: "none", strokeLinecap: "round", strokeLinejoin: "round" }), /* @__PURE__ */ react_shim_default.createElement("path", { d: "M11.4 2.6l2.1 1.9-2.1 1.9M11.4 9.6l2.1 1.9-2.1 1.9", stroke: "currentColor", strokeWidth: "1.4", fill: "none", strokeLinecap: "round", strokeLinejoin: "round" }));
+  function PlayModeButton({ engine, snap, t }) {
+    const mode = snap.playMode;
+    const Icon = mode === "single" ? SingleIcon : mode === "loop" ? LoopIcon : mode === "shuffle" ? ShuffleIcon : OrderIcon;
+    const label = t(`playmode.${mode}`);
+    return /* @__PURE__ */ react_shim_default.createElement("button", { type: "button", className: "mp-icon-btn", title: label, "aria-label": label, onClick: () => engine.cyclePlayMode() }, /* @__PURE__ */ react_shim_default.createElement(Icon, null));
+  }
   function Controls({ engine, snap, t, compact }) {
     const dur = snap.duration || 0;
     return /* @__PURE__ */ react_shim_default.createElement("div", { className: compact ? "mp-controls mp-controls-compact" : "mp-controls" }, /* @__PURE__ */ react_shim_default.createElement("div", { className: "mp-progress" }, /* @__PURE__ */ react_shim_default.createElement("span", { className: "mp-time" }, fmtTime(snap.time)), /* @__PURE__ */ react_shim_default.createElement(
@@ -802,7 +863,7 @@ var __musicPlayerPlugin = (() => {
         "aria-label": t("progress"),
         onChange: (e) => engine.seek(Number(e.target.value))
       }
-    ), /* @__PURE__ */ react_shim_default.createElement("span", { className: "mp-time" }, fmtTime(dur))), /* @__PURE__ */ react_shim_default.createElement("div", { className: "mp-transport" }, /* @__PURE__ */ react_shim_default.createElement("button", { type: "button", className: "mp-icon-btn", title: t("prev"), "aria-label": t("prev"), onClick: () => engine.prev() }, /* @__PURE__ */ react_shim_default.createElement(PrevIcon, null)), /* @__PURE__ */ react_shim_default.createElement("button", { type: "button", className: "mp-btn mp-btn-primary", title: snap.playing ? t("pause") : t("play"), "aria-label": snap.playing ? t("pause") : t("play"), onClick: () => engine.toggle() }, snap.playing ? /* @__PURE__ */ react_shim_default.createElement(PauseIcon, null) : /* @__PURE__ */ react_shim_default.createElement(PlayIcon, null)), /* @__PURE__ */ react_shim_default.createElement("button", { type: "button", className: "mp-icon-btn", title: t("next"), "aria-label": t("next"), onClick: () => engine.next() }, /* @__PURE__ */ react_shim_default.createElement(NextIcon, null)), !compact && /* @__PURE__ */ react_shim_default.createElement("span", { className: "mp-volume" }, /* @__PURE__ */ react_shim_default.createElement(VolumeIcon, null), /* @__PURE__ */ react_shim_default.createElement("input", { className: "mp-range", type: "range", min: 0, max: 1, step: 0.01, value: snap.volume, "aria-label": t("volume"), onChange: (e) => engine.setVolume(Number(e.target.value)) }))));
+    ), /* @__PURE__ */ react_shim_default.createElement("span", { className: "mp-time" }, fmtTime(dur))), /* @__PURE__ */ react_shim_default.createElement("div", { className: "mp-transport" }, /* @__PURE__ */ react_shim_default.createElement("button", { type: "button", className: "mp-icon-btn", title: t("prev"), "aria-label": t("prev"), onClick: () => engine.prev() }, /* @__PURE__ */ react_shim_default.createElement(PrevIcon, null)), /* @__PURE__ */ react_shim_default.createElement("button", { type: "button", className: "mp-btn mp-btn-primary", title: snap.playing ? t("pause") : t("play"), "aria-label": snap.playing ? t("pause") : t("play"), onClick: () => engine.toggle() }, snap.playing ? /* @__PURE__ */ react_shim_default.createElement(PauseIcon, null) : /* @__PURE__ */ react_shim_default.createElement(PlayIcon, null)), /* @__PURE__ */ react_shim_default.createElement("button", { type: "button", className: "mp-icon-btn", title: t("next"), "aria-label": t("next"), onClick: () => engine.next() }, /* @__PURE__ */ react_shim_default.createElement(NextIcon, null)), /* @__PURE__ */ react_shim_default.createElement(PlayModeButton, { engine, snap, t }), !compact && /* @__PURE__ */ react_shim_default.createElement("span", { className: "mp-volume" }, /* @__PURE__ */ react_shim_default.createElement(VolumeIcon, null), /* @__PURE__ */ react_shim_default.createElement("input", { className: "mp-range", type: "range", min: 0, max: 1, step: 0.01, value: snap.volume, "aria-label": t("volume"), onChange: (e) => engine.setVolume(Number(e.target.value)) }))));
   }
   function Lyrics({ engine, snap, t }) {
     const boxRef = useRef(null);
@@ -1021,7 +1082,7 @@ var __musicPlayerPlugin = (() => {
       engine.setMode("sidebar");
       ctx?.get?.("layout")?.selectPanel?.("music-player");
     }
-    return /* @__PURE__ */ react_shim_default.createElement("div", { className: "mp-bottom" }, /* @__PURE__ */ react_shim_default.createElement("style", null, CSS), /* @__PURE__ */ react_shim_default.createElement("div", { className: "mp-bottom-left" }, /* @__PURE__ */ react_shim_default.createElement("div", { className: "mp-bottom-meta" }, /* @__PURE__ */ react_shim_default.createElement("span", { className: "mp-bottom-title", title }, title), artist && /* @__PURE__ */ react_shim_default.createElement("span", { className: "mp-bottom-artist", title: artist }, artist)), /* @__PURE__ */ react_shim_default.createElement("div", { className: "mp-bottom-row" }, /* @__PURE__ */ react_shim_default.createElement("button", { type: "button", className: "mp-icon-btn", title: t("prev"), "aria-label": t("prev"), onClick: () => engine.prev() }, /* @__PURE__ */ react_shim_default.createElement(PrevIcon, null)), /* @__PURE__ */ react_shim_default.createElement("button", { type: "button", className: "mp-btn mp-btn-primary", title: snap.playing ? t("pause") : t("play"), "aria-label": snap.playing ? t("pause") : t("play"), onClick: () => engine.toggle() }, snap.playing ? /* @__PURE__ */ react_shim_default.createElement(PauseIcon, null) : /* @__PURE__ */ react_shim_default.createElement(PlayIcon, null)), /* @__PURE__ */ react_shim_default.createElement("button", { type: "button", className: "mp-icon-btn", title: t("next"), "aria-label": t("next"), onClick: () => engine.next() }, /* @__PURE__ */ react_shim_default.createElement(NextIcon, null)), /* @__PURE__ */ react_shim_default.createElement("div", { className: "mp-bottom-progress" }, /* @__PURE__ */ react_shim_default.createElement("span", { className: "mp-time" }, fmtTime(snap.time)), /* @__PURE__ */ react_shim_default.createElement("input", { className: "mp-range", type: "range", min: 0, max: dur || 0, step: 0.1, value: Math.min(snap.time, dur || 0), disabled: !dur, "aria-label": t("progress"), onChange: (e) => engine.seek(Number(e.target.value)) }), /* @__PURE__ */ react_shim_default.createElement("span", { className: "mp-time" }, fmtTime(dur))))), /* @__PURE__ */ react_shim_default.createElement("div", { className: "mp-bottom-lyrics" }, len === 0 ? /* @__PURE__ */ react_shim_default.createElement("div", { className: "mp-bottom-line mp-bottom-cur", style: { gridColumn: "1 / -1" } }, snap.error ? t(snap.error) : "\u266A") : /* @__PURE__ */ react_shim_default.createElement(react_shim_default.Fragment, null, /* @__PURE__ */ react_shim_default.createElement("div", { className: "mp-bottom-line", title: line(c - 1) }, line(c - 1)), /* @__PURE__ */ react_shim_default.createElement("div", { className: "mp-bottom-line mp-bottom-cur", title: line(c) }, line(c)), /* @__PURE__ */ react_shim_default.createElement("div", { className: "mp-bottom-line", title: line(c + 1) }, line(c + 1)))), /* @__PURE__ */ react_shim_default.createElement("div", { className: "mp-bottom-side" }, /* @__PURE__ */ react_shim_default.createElement("span", { className: "mp-bottom-vol" }, /* @__PURE__ */ react_shim_default.createElement(VolumeIcon, null), /* @__PURE__ */ react_shim_default.createElement("input", { className: "mp-range", type: "range", min: 0, max: 1, step: 0.01, value: snap.volume, "aria-label": t("volume"), onChange: (e) => engine.setVolume(Number(e.target.value)) })), /* @__PURE__ */ react_shim_default.createElement("button", { type: "button", className: "mp-icon-btn", title: t("mode.mini"), "aria-label": t("mode.mini"), onClick: toMini }, /* @__PURE__ */ react_shim_default.createElement(MinimizeIcon, null)), /* @__PURE__ */ react_shim_default.createElement("button", { type: "button", className: "mp-icon-btn", title: t("mode.floating"), "aria-label": t("mode.floating"), onClick: toFloating }, /* @__PURE__ */ react_shim_default.createElement(FloatIcon, null)), /* @__PURE__ */ react_shim_default.createElement("button", { type: "button", className: "mp-icon-btn", title: t("mode.sidebar"), "aria-label": t("mode.sidebar"), onClick: toSidebar }, /* @__PURE__ */ react_shim_default.createElement(PanelIcon, null))));
+    return /* @__PURE__ */ react_shim_default.createElement("div", { className: "mp-bottom" }, /* @__PURE__ */ react_shim_default.createElement("style", null, CSS), /* @__PURE__ */ react_shim_default.createElement("div", { className: "mp-bottom-left" }, /* @__PURE__ */ react_shim_default.createElement("div", { className: "mp-bottom-meta" }, /* @__PURE__ */ react_shim_default.createElement("span", { className: "mp-bottom-title", title }, title), artist && /* @__PURE__ */ react_shim_default.createElement("span", { className: "mp-bottom-artist", title: artist }, artist)), /* @__PURE__ */ react_shim_default.createElement("div", { className: "mp-bottom-row" }, /* @__PURE__ */ react_shim_default.createElement("button", { type: "button", className: "mp-icon-btn", title: t("prev"), "aria-label": t("prev"), onClick: () => engine.prev() }, /* @__PURE__ */ react_shim_default.createElement(PrevIcon, null)), /* @__PURE__ */ react_shim_default.createElement("button", { type: "button", className: "mp-btn mp-btn-primary", title: snap.playing ? t("pause") : t("play"), "aria-label": snap.playing ? t("pause") : t("play"), onClick: () => engine.toggle() }, snap.playing ? /* @__PURE__ */ react_shim_default.createElement(PauseIcon, null) : /* @__PURE__ */ react_shim_default.createElement(PlayIcon, null)), /* @__PURE__ */ react_shim_default.createElement("button", { type: "button", className: "mp-icon-btn", title: t("next"), "aria-label": t("next"), onClick: () => engine.next() }, /* @__PURE__ */ react_shim_default.createElement(NextIcon, null)), /* @__PURE__ */ react_shim_default.createElement(PlayModeButton, { engine, snap, t }), /* @__PURE__ */ react_shim_default.createElement("div", { className: "mp-bottom-progress" }, /* @__PURE__ */ react_shim_default.createElement("span", { className: "mp-time" }, fmtTime(snap.time)), /* @__PURE__ */ react_shim_default.createElement("input", { className: "mp-range", type: "range", min: 0, max: dur || 0, step: 0.1, value: Math.min(snap.time, dur || 0), disabled: !dur, "aria-label": t("progress"), onChange: (e) => engine.seek(Number(e.target.value)) }), /* @__PURE__ */ react_shim_default.createElement("span", { className: "mp-time" }, fmtTime(dur))))), /* @__PURE__ */ react_shim_default.createElement("div", { className: "mp-bottom-lyrics" }, len === 0 ? /* @__PURE__ */ react_shim_default.createElement("div", { className: "mp-bottom-line mp-bottom-cur", style: { gridColumn: "1 / -1" } }, snap.error ? t(snap.error) : "\u266A") : /* @__PURE__ */ react_shim_default.createElement(react_shim_default.Fragment, null, /* @__PURE__ */ react_shim_default.createElement("div", { className: "mp-bottom-line", title: line(c - 1) }, line(c - 1)), /* @__PURE__ */ react_shim_default.createElement("div", { className: "mp-bottom-line mp-bottom-cur", title: line(c) }, line(c)), /* @__PURE__ */ react_shim_default.createElement("div", { className: "mp-bottom-line", title: line(c + 1) }, line(c + 1)))), /* @__PURE__ */ react_shim_default.createElement("div", { className: "mp-bottom-side" }, /* @__PURE__ */ react_shim_default.createElement("span", { className: "mp-bottom-vol" }, /* @__PURE__ */ react_shim_default.createElement(VolumeIcon, null), /* @__PURE__ */ react_shim_default.createElement("input", { className: "mp-range", type: "range", min: 0, max: 1, step: 0.01, value: snap.volume, "aria-label": t("volume"), onChange: (e) => engine.setVolume(Number(e.target.value)) })), /* @__PURE__ */ react_shim_default.createElement("button", { type: "button", className: "mp-icon-btn", title: t("mode.mini"), "aria-label": t("mode.mini"), onClick: toMini }, /* @__PURE__ */ react_shim_default.createElement(MinimizeIcon, null)), /* @__PURE__ */ react_shim_default.createElement("button", { type: "button", className: "mp-icon-btn", title: t("mode.floating"), "aria-label": t("mode.floating"), onClick: toFloating }, /* @__PURE__ */ react_shim_default.createElement(FloatIcon, null)), /* @__PURE__ */ react_shim_default.createElement("button", { type: "button", className: "mp-icon-btn", title: t("mode.sidebar"), "aria-label": t("mode.sidebar"), onClick: toSidebar }, /* @__PURE__ */ react_shim_default.createElement(PanelIcon, null))));
   }
   function MiniBar({ engine, ctx }) {
     const snap = useSnap(engine);

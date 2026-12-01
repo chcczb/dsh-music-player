@@ -46,6 +46,30 @@ const MinimizeIcon = () => (
   <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><rect x="2.5" y="11" width="11" height="2" rx="1" fill="currentColor" /><path d="M8 3v5M5.5 6L8 8.5 10.5 6" stroke="currentColor" strokeWidth="1.3" fill="none" strokeLinecap="round" strokeLinejoin="round" /></svg>
 );
 
+const OrderIcon = () => (
+  <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4h11M2.5 8h11M2.5 12h7" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" fill="none" /><path d="M11 10.2l2.2 1.8-2.2 1.8" stroke="currentColor" strokeWidth="1.4" fill="none" strokeLinecap="round" strokeLinejoin="round" /></svg>
+);
+const SingleIcon = () => (
+  <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M12.5 8a4.5 4.5 0 1 1-1.5-3.35" stroke="currentColor" strokeWidth="1.4" fill="none" strokeLinecap="round" /><path d="M12.7 2.4v2.4h-2.4" stroke="currentColor" strokeWidth="1.4" fill="none" strokeLinecap="round" strokeLinejoin="round" /><text x="8" y="10.6" fontSize="6.5" textAnchor="middle" fill="currentColor">1</text></svg>
+);
+const LoopIcon = () => (
+  <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M12.5 8a4.5 4.5 0 1 1-1.5-3.35" stroke="currentColor" strokeWidth="1.4" fill="none" strokeLinecap="round" /><path d="M12.7 2.4v2.4h-2.4" stroke="currentColor" strokeWidth="1.4" fill="none" strokeLinecap="round" strokeLinejoin="round" /></svg>
+);
+const ShuffleIcon = () => (
+  <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4.5h2.6l6 7h2.4M2.5 11.5h2.6l1.7-2M9.2 6.5l1.7-2h2.4" stroke="currentColor" strokeWidth="1.4" fill="none" strokeLinecap="round" strokeLinejoin="round" /><path d="M11.4 2.6l2.1 1.9-2.1 1.9M11.4 9.6l2.1 1.9-2.1 1.9" stroke="currentColor" strokeWidth="1.4" fill="none" strokeLinecap="round" strokeLinejoin="round" /></svg>
+);
+
+function PlayModeButton({ engine, snap, t }: { engine: Engine; snap: Snapshot; t: (k: string) => string }) {
+  const mode = snap.playMode;
+  const Icon = mode === 'single' ? SingleIcon : mode === 'loop' ? LoopIcon : mode === 'shuffle' ? ShuffleIcon : OrderIcon;
+  const label = t(`playmode.${mode}`);
+  return (
+    <button type="button" className="mp-icon-btn" title={label} aria-label={label} onClick={() => engine.cyclePlayMode()}>
+      <Icon />
+    </button>
+  );
+}
+
 /* ---------- shared controls ---------- */
 function Controls({ engine, snap, t, compact }: { engine: Engine; snap: Snapshot; t: (k: string) => string; compact?: boolean }) {
   const dur = snap.duration || 0;
@@ -67,6 +91,7 @@ function Controls({ engine, snap, t, compact }: { engine: Engine; snap: Snapshot
           {snap.playing ? <PauseIcon /> : <PlayIcon />}
         </button>
         <button type="button" className="mp-icon-btn" title={t('next')} aria-label={t('next')} onClick={() => engine.next()}><NextIcon /></button>
+        <PlayModeButton engine={engine} snap={snap} t={t} />
         {!compact && (
           <span className="mp-volume">
             <VolumeIcon />
@@ -337,6 +362,7 @@ export function BottomBar({ engine, ctx }: { engine: Engine; ctx: Ctx }) {
             {snap.playing ? <PauseIcon /> : <PlayIcon />}
           </button>
           <button type="button" className="mp-icon-btn" title={t('next')} aria-label={t('next')} onClick={() => engine.next()}><NextIcon /></button>
+          <PlayModeButton engine={engine} snap={snap} t={t} />
           <div className="mp-bottom-progress">
             <span className="mp-time">{fmtTime(snap.time)}</span>
             <input className="mp-range" type="range" min={0} max={dur || 0} step={0.1} value={Math.min(snap.time, dur || 0)} disabled={!dur} aria-label={t('progress')} onChange={(e) => engine.seek(Number(e.target.value))} />
