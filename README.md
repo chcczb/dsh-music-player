@@ -12,7 +12,7 @@ A dual-mode music player plugin for the DeepSeek Harness web GUI, written in Typ
   - 本地音频文件（mp3/m4a/flac/ogg/wav…），自动配对同名 `.lrc`；
   - 直链歌单（每行一条 URL / M3U / JSON 数组）；
   - QQ 音乐歌单（**尽力而为**，见下方说明）。
-- **歌词**：LRC 解析，随播放进度**逐句高亮 + 自动滚动**，点击歌词句跳转进度；悬浮窗滚动显示当前句；可为当前曲粘贴 LRC。
+- **歌词**：LRC 解析，随播放进度**逐句高亮 + 自动滚动**，点击歌词句跳转进度；悬浮窗显示**三行歌词、当前播放行居中高亮**；可为当前曲粘贴 LRC。
 - **持久化**：设置（音量/模式/悬浮位置）与可序列化歌单存于 Host `$DSH_HOME/plugin-data/music-player/store.json`，重启不丢。本地文件为会话级（objectURL），刷新后需重新导入。
 - **主题/本地化**：全部使用宿主 `--dsw-alias-*` 主题令牌，明暗自适应；中英文词典走 Client locale 服务。
 

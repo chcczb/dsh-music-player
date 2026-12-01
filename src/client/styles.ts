@@ -11,8 +11,11 @@ export const CSS = `
 .mp-card-head:active { cursor: grabbing; }
 .mp-card-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis;
   white-space: nowrap; font-weight: 600; }
-.mp-card-lyric { padding: 2px 12px 8px; min-height: 18px; color: var(--dsw-alias-label-secondary);
-  font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mp-card-lyrics { padding: 2px 12px 8px; display: flex; flex-direction: column; gap: 2px; }
+.mp-card-line { min-height: 16px; font-size: 12px; line-height: 16px; text-align: center;
+  color: var(--dsw-alias-label-tertiary); overflow: hidden; text-overflow: ellipsis;
+  white-space: nowrap; transition: color .15s ease; }
+.mp-card-line-active { color: var(--dsw-alias-brand-primary); font-weight: 600; }
 .mp-icon-btn { display: inline-flex; align-items: center; justify-content: center;
   width: 24px; height: 24px; flex: none; padding: 0; border: none; border-radius: 6px;
   background: transparent; color: var(--dsw-alias-label-secondary); cursor: pointer; }

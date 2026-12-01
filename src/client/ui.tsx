@@ -100,7 +100,9 @@ export function FloatingCard({ engine, ctx }: { engine: Engine; ctx: Ctx }) {
   if (snap.mode !== 'floating') return null;
   const track = snap.queue[snap.index];
   const title = track ? `${track.title}${track.artist ? ' — ' + track.artist : ''}` : t('panel.title');
-  const lyric = snap.lineIndex >= 0 && snap.lines[snap.lineIndex] ? snap.lines[snap.lineIndex].text : '';
+  const lyricCenter = snap.lineIndex;
+  const lyricLen = snap.lines.length;
+  const lyricRows = [lyricCenter - 1, lyricCenter, lyricCenter + 1];
 
   function down(e: React.PointerEvent<HTMLDivElement>) {
     if ((e.target as HTMLElement).closest('button')) return;
@@ -129,7 +131,15 @@ export function FloatingCard({ engine, ctx }: { engine: Engine; ctx: Ctx }) {
         <button type="button" className="mp-icon-btn" title={t('mode.sidebar')} aria-label={t('mode.sidebar')} onClick={toSidebar}><PanelIcon /></button>
       </div>
       <Controls engine={engine} snap={snap} t={t} compact />
-      <div className="mp-card-lyric" title={lyric}>{lyric || (snap.error ? t(snap.error) : '♪')}</div>
+      <div className="mp-card-lyrics">
+        {lyricLen === 0
+          ? <div className="mp-card-line mp-card-line-active">{snap.error ? t(snap.error) : '♪'}</div>
+          : lyricRows.map((i, k) => (
+              <div key={k} className={i === lyricCenter && i >= 0 ? 'mp-card-line mp-card-line-active' : 'mp-card-line'}>
+                {i >= 0 && i < lyricLen ? snap.lines[i].text : ''}
+              </div>
+            ))}
+      </div>
     </div>
   );
 }

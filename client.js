@@ -596,8 +596,11 @@ var __musicPlayerPlugin = (() => {
 .mp-card-head:active { cursor: grabbing; }
 .mp-card-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis;
   white-space: nowrap; font-weight: 600; }
-.mp-card-lyric { padding: 2px 12px 8px; min-height: 18px; color: var(--dsw-alias-label-secondary);
-  font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mp-card-lyrics { padding: 2px 12px 8px; display: flex; flex-direction: column; gap: 2px; }
+.mp-card-line { min-height: 16px; font-size: 12px; line-height: 16px; text-align: center;
+  color: var(--dsw-alias-label-tertiary); overflow: hidden; text-overflow: ellipsis;
+  white-space: nowrap; transition: color .15s ease; }
+.mp-card-line-active { color: var(--dsw-alias-brand-primary); font-weight: 600; }
 .mp-icon-btn { display: inline-flex; align-items: center; justify-content: center;
   width: 24px; height: 24px; flex: none; padding: 0; border: none; border-radius: 6px;
   background: transparent; color: var(--dsw-alias-label-secondary); cursor: pointer; }
@@ -720,7 +723,9 @@ var __musicPlayerPlugin = (() => {
     if (snap.mode !== "floating") return null;
     const track = snap.queue[snap.index];
     const title = track ? `${track.title}${track.artist ? " \u2014 " + track.artist : ""}` : t("panel.title");
-    const lyric = snap.lineIndex >= 0 && snap.lines[snap.lineIndex] ? snap.lines[snap.lineIndex].text : "";
+    const lyricCenter = snap.lineIndex;
+    const lyricLen = snap.lines.length;
+    const lyricRows = [lyricCenter - 1, lyricCenter, lyricCenter + 1];
     function down(e) {
       if (e.target.closest("button")) return;
       drag.current = { dx: e.clientX - snap.floatPos.x, dy: e.clientY - snap.floatPos.y };
@@ -741,7 +746,7 @@ var __musicPlayerPlugin = (() => {
       engine.setMode("sidebar");
       ctx?.get?.("layout")?.selectPanel?.("music-player");
     }
-    return /* @__PURE__ */ react_shim_default.createElement("div", { className: "mp-card", style: { left: snap.floatPos.x, top: snap.floatPos.y } }, /* @__PURE__ */ react_shim_default.createElement("style", null, CSS), /* @__PURE__ */ react_shim_default.createElement("div", { className: "mp-card-head", onPointerDown: down, onPointerMove: move, onPointerUp: up, onPointerCancel: up }, /* @__PURE__ */ react_shim_default.createElement(MusicIcon, null), /* @__PURE__ */ react_shim_default.createElement("span", { className: "mp-card-title", title }, title), /* @__PURE__ */ react_shim_default.createElement("button", { type: "button", className: "mp-icon-btn", title: t("mode.sidebar"), "aria-label": t("mode.sidebar"), onClick: toSidebar }, /* @__PURE__ */ react_shim_default.createElement(PanelIcon, null))), /* @__PURE__ */ react_shim_default.createElement(Controls, { engine, snap, t, compact: true }), /* @__PURE__ */ react_shim_default.createElement("div", { className: "mp-card-lyric", title: lyric }, lyric || (snap.error ? t(snap.error) : "\u266A")));
+    return /* @__PURE__ */ react_shim_default.createElement("div", { className: "mp-card", style: { left: snap.floatPos.x, top: snap.floatPos.y } }, /* @__PURE__ */ react_shim_default.createElement("style", null, CSS), /* @__PURE__ */ react_shim_default.createElement("div", { className: "mp-card-head", onPointerDown: down, onPointerMove: move, onPointerUp: up, onPointerCancel: up }, /* @__PURE__ */ react_shim_default.createElement(MusicIcon, null), /* @__PURE__ */ react_shim_default.createElement("span", { className: "mp-card-title", title }, title), /* @__PURE__ */ react_shim_default.createElement("button", { type: "button", className: "mp-icon-btn", title: t("mode.sidebar"), "aria-label": t("mode.sidebar"), onClick: toSidebar }, /* @__PURE__ */ react_shim_default.createElement(PanelIcon, null))), /* @__PURE__ */ react_shim_default.createElement(Controls, { engine, snap, t, compact: true }), /* @__PURE__ */ react_shim_default.createElement("div", { className: "mp-card-lyrics" }, lyricLen === 0 ? /* @__PURE__ */ react_shim_default.createElement("div", { className: "mp-card-line mp-card-line-active" }, snap.error ? t(snap.error) : "\u266A") : lyricRows.map((i, k) => /* @__PURE__ */ react_shim_default.createElement("div", { key: k, className: i === lyricCenter && i >= 0 ? "mp-card-line mp-card-line-active" : "mp-card-line" }, i >= 0 && i < lyricLen ? snap.lines[i].text : ""))));
   }
   function PlayerPanel({ engine, ctx }) {
     const snap = useSnap(engine);
